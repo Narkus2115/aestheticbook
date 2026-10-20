@@ -91,7 +91,10 @@
     face: '<svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="M3 3h5v2H5v3H3zm13 0h5v5h-2V5h-3zM3 16h2v3h3v2H3zm16 0h2v5h-5v-2h3zM12 6.5c2.5 0 4.3 2.4 4.3 5.4s-1.8 5.6-4.3 5.6-4.3-2.6-4.3-5.6 1.8-5.4 4.3-5.4zm0 1.9c-1.4 0-2.4 1.5-2.4 3.5s1 3.7 2.4 3.7 2.4-1.7 2.4-3.7-1-3.5-2.4-3.5z"/></svg>',
     sparkle: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="m10 2 1.8 4.7 4.7 1.8-4.7 1.8L10 15l-1.8-4.7-4.7-1.8 4.7-1.8zm8 11 .9 2.1 2.1.9-2.1.9L18 19l-.9-2.1-2.1-.9 2.1-.9z"/></svg>',
     wand: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.6 18.9 15.2 7.3l1.5 1.5L5.1 20.4zM17 2l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8zm3.5 7 .5 1.2 1.2.5-1.2.5-.5 1.2-.5-1.2-1.2-.5 1.2-.5z"/></svg>',
-    mic: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1a7 7 0 0 0 6-6.9z"/></svg>'
+    mic: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1a7 7 0 0 0 6-6.9z"/></svg>',
+    cal: '<svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="M7 2h2v2h6V2h2v2h3a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3zM5 9v10h14V9zm2 2h3v3H7z"/></svg>',
+    chevL: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z"/></svg>',
+    chevR: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8.6 5.4 10 4l8 8-8 8-1.4-1.4 6.6-6.6z"/></svg>'
   };
 
   // ---------------------------------------------------------------- DB (IndexedDB, wszystkie rekordy w jednym store)
@@ -254,7 +257,7 @@
     if (!p || e.date === isoDay(e.createdAt || 0)) return e.createdAt || 0;
     return new Date(p[0], p[1] - 1, p[2], c.getHours(), c.getMinutes(), c.getSeconds()).getTime();
   }
-  function entryDay(d) { return d.kind === "treatment" && isoParts(d.date) ? d.date : isoDay(d.createdAt || 0); }
+  function entryDay(d) { if (d.kind === "appointment" && isoParts(d.start)) return String(d.start).slice(0, 10); return d.kind === "treatment" && isoParts(d.date) ? d.date : isoDay(d.createdAt || 0); }
   // „Kontrolle“ ist kein Behandlungsbereich. Kontrollen ohne Bereich übernehmen den Bereich der letzten Behandlung davor.
   function realAreas(e) { return (e.areas || []).filter(function (a) { return a !== "Kontrolle"; }); }
   function isRealTreatment(e) { return !!(e.product || e.amount || (realAreas(e).length && (e.areas || []).indexOf("Kontrolle") < 0)); }
@@ -357,8 +360,12 @@
   // ---------------------------------------------------------------- state
   var S = {
     mode: "kiosk",       // kiosk | patient | panel
-    view: "feed",        // feed | patients | profile | open | backup | settings
+    view: "feed",        // feed | patients | profile | open | backup | settings | calendar
+    calDay: null,        // Kalender: angezeigter Tag (YYYY-MM-DD, Ortszeit)
+    calMode: null,       // day | week | month; null = automatisch (hochkant Tag, sonst Woche)
+    ap: null,            // offenes Terminformular
     pid: null, tab: "timeline", q: "", cmp: [],
+    fq: "", fArea: "", fMonth: "", feedN: 60,   // Filter der Startseite (Patientin/Produkt, Behandlung, Monat), Anzahl Beiträge
     cmpOpen: false,      // Vergleich sichtbar (cmp = Schlüssel "eintragId:index" in Auswahlreihenfolge, max. 4)
     cmpRange: null,      // Schnellauswahl, aus der der Vergleich stammt (last, m1, m3, m6, y1, all)
     cmpMode: "side",     // side | slider
@@ -393,8 +400,9 @@
   // Patientenmodus -> Kiosk. Der Praxisbereich ist nur über die PIN erreichbar.
   function goKiosk() {
     S.mode = "kiosk"; S.pid = null; S.flow = null; S.returnPanel = false; S.lang = "de";
-    closeModal(); clearDraft();
+    closeModal(); clearDraft(); dropActToast(); S.ap = null;
     closeLightbox(); closeCmpFull(); resetCmp(); S.phArea = ""; FX.queue = []; FX.lines = true;
+    S.fq = S.fArea = S.fMonth = ""; S.feedN = 60;
     $all(".lightbox,.cmpFull").forEach(function (x) { x.remove(); });
     render();
   }
@@ -457,6 +465,7 @@
       questions: "", photoDoc: fc ? !!fc.doc : false, photoPub: fc ? (fc.pub || "nein") : "nein", privacy: false, confirm: [false, false], err: ""
     };
     if (FX) FX.queue = [];   // keine Gesichtsanalyse im Hintergrund, während die Patientin ausfüllt
+    dropActToast();
     S.mode = "patient"; S._stepAt = 0; render();
   }
 
@@ -614,6 +623,8 @@
       an.qTextsShown = shown; an.confirmTextsShown = pc.anamnesisConfirm.slice();
     }
     var ps = [DB.put(p), DB.put(an)];
+    // Neue Patientin: Termin einer „Neuen Kundin“ von heute mit gleichem Namen mit der Akte verknüpfen
+    if (!old) { try { ps = ps.concat(apLinkGuests(pid, f.person)); } catch (eL) { if (window.console) console.warn("Terminverknüpfung", eL); } }
     ps.push(DB.put({ id: uid(), kind: "consent", type: "fotos", patientId: pid, createdAt: now, contentVersion: C.version, lang: lang, doc: f.photoDoc, pub: f.photoPub, signature: sig }));
     ps.push(DB.put({ id: uid(), kind: "consent", type: "datenschutz", patientId: pid, createdAt: now, contentVersion: C.version, lang: lang, read: true, signature: sig }));
     ps.push(DB.put({ id: uid(), kind: "consent", type: "info", patientId: pid, createdAt: now, contentVersion: C.version, lang: lang, read: true, questions: f.questions || "" }));
@@ -633,11 +644,12 @@
       '<button class="logo" data-a="nav" data-v="feed" aria-label="Startseite"><img class="hlogo" src="mono.png" alt=""><span class="word">aestheticbook</span></button>' +
       '<button class="iconbtn searchBtn" title="Patientin suchen" aria-label="Patientin suchen" data-a="nav" data-v="patients">' + I.search + '</button>' +
       '<div class="search">' + I.search + '<input id="q" placeholder="Patientin suchen" value="' + esc(S.q) + '" ' + SEARCH_ATTR + '></div>' +
-      '<div class="topnav">' + navBtn("feed", I.home, "Startseite") + navBtn("patients", I.people, "Patientinnen") + navBtn("open", I.clip, "Offene Einwilligungen", oc) + navBtn("backup", I.save, "Datensicherung") + '</div>' +
+      '<div class="topnav">' + navBtn("feed", I.home, "Startseite") + navBtn("patients", I.people, "Patientinnen") + navBtn("calendar", I.cal, "Kalender") + navBtn("open", I.clip, "Offene Einwilligungen", oc) + navBtn("backup", I.save, "Datensicherung") + '</div>' +
       '<div class="topright"><button class="iconbtn" title="Neue Patientin am Tablet" aria-label="Neue Patientin am Tablet" data-a="startPatient">' + I.plus + '</button>' +
       '<button class="iconbtn" title="Offene Einwilligungen" aria-label="Offene Einwilligungen" data-a="nav" data-v="open">' + I.bell + (oc ? '<span class="badge">' + oc + '</span>' : "") + '</button>' +
       '<button class="iconbtn" title="Sperren" aria-label="Sperren" data-a="lock">' + I.lock + '</button></div></div>';
-    var mob = '<div class="mobileNav">' + ["feed", "patients", "open", "backup"].map(function (v) { var ic = { feed: I.home, patients: I.people, open: I.clip, backup: I.save }[v]; return '<button class="' + (S.view === v ? "active" : "") + '" data-a="nav" data-v="' + v + '">' + ic + '</button>'; }).join("") + '</div>';
+    var mobT = { feed: "Startseite", patients: "Patientinnen", calendar: "Kalender", open: "Offene Einwilligungen", backup: "Datensicherung" };
+    var mob = '<div class="mobileNav">' + ["feed", "patients", "calendar", "open", "backup"].map(function (v) { var ic = { feed: I.home, patients: I.people, calendar: I.cal, open: I.clip, backup: I.save }[v]; return '<button class="' + (S.view === v || (v === "patients" && S.view === "profile") ? "active" : "") + '" data-a="nav" data-v="' + v + '" aria-label="' + mobT[v] + '">' + ic + '</button>'; }).join("") + '</div>';
     var main = "";
     if (S.view === "feed") main = feedView();
     if (S.view === "patients") main = patientsView();
@@ -645,20 +657,22 @@
     if (S.view === "open") main = openView();
     if (S.view === "backup") main = backupView();
     if (S.view === "settings") main = settingsView();
+    if (S.view === "calendar") main = safeRender(calendarView, function () { return '<div class="card"><p>Der Kalender konnte nicht geladen werden.</p></div>'; });
     var rec = recentPatients();
     var left = '<div class="leftcol">' +
       '<div class="navitem" style="cursor:default"><span class="avatar" style="width:36px;height:36px">' + esc(practitionerInitials()) + '</span><span class="nt">' + esc(settings().practitioner) + '</span></div>' +
-      side("feed", I.home, "Startseite", "c1") + side("patients", I.people, "Patientinnen", "c2") + side("open", I.clip, "Offene Einwilligungen", "c3", oc) +
+      side("feed", I.home, "Startseite", "c1") + side("patients", I.people, "Patientinnen", "c2") + side("calendar", I.cal, "Kalender", "c7", safeRender(todayApCount, function () { return 0; }), true) + side("open", I.clip, "Offene Einwilligungen", "c3", oc) +
       '<button class="navitem" data-a="startPatient"><span class="ni c4">' + I.tablet + '</span><span class="nt">Fragebogen am Tablet</span></button>' +
       side("backup", I.save, "Datensicherung", "c5") + side("settings", I.gear, "Einstellungen", "c6") +
       (rec.length ? '<div class="sectiontitle">Zuletzt angesehen</div>' + rec.map(function (p) { return '<button class="navitem" data-a="profile" data-id="' + p.id + '">' + avatarHtml(p, "") + '<span class="nt">' + esc(fullName(p)) + '</span></button>'; }).join("") : "") +
       '</div>';
     var right = '<div class="rightcol">' + statsCard() + roadmapCard("rmSide") + '</div>';
     if (S.view === "profile") return top + mob + '<div class="layout" style="grid-template-columns:minmax(0,980px)">' + main + '</div>';
+    if (S.view === "calendar") return top + mob + '<div class="layout calLayout">' + left + '<div class="calMain">' + main + '</div></div>';
     return top + mob + '<div class="layout">' + left + '<div>' + main + '</div>' + right + '</div>';
   }
   function navBtn(v, ic, title, n) { return '<button title="' + title + '" aria-label="' + title + '" class="' + (S.view === v || (v === "patients" && S.view === "profile") ? "active" : "") + '" data-a="nav" data-v="' + v + '">' + ic + (n ? '<span class="badge">' + n + '</span>' : "") + '</button>'; }
-  function side(v, ic, t, c, n) { return '<button class="navitem ' + (S.view === v ? "active" : "") + '" data-a="nav" data-v="' + v + '"><span class="ni ' + (c || "") + '">' + ic + '</span><span class="nt">' + t + '</span>' + (n ? '<span class="cnt">' + n + '</span>' : "") + '</button>'; }
+  function side(v, ic, t, c, n, soft) { return '<button class="navitem ' + (S.view === v ? "active" : "") + '" data-a="nav" data-v="' + v + '"><span class="ni ' + (c || "") + '">' + ic + '</span><span class="nt">' + t + '</span>' + (n ? '<span class="cnt' + (soft ? " soft" : "") + '"' + (soft ? ' aria-label="' + n + ' heute"' : "") + '>' + n + '</span>' : "") + '</button>'; }
   function avClass(p) { var s = (p.first || "") + (p.last || ""), h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return "av" + (h % 6); }
   function avatarHtml(p, cls) {
     return p.avatar ? '<span class="avatar ' + cls + '" style="background-image:url(' + p.avatar + ')"></span>' : '<span class="avatar ' + avClass(p) + ' ' + cls + '">' + esc(initials(p)) + '</span>';
@@ -673,7 +687,7 @@
     var today = isoDay(Date.now());
     var t = kind("treatment").filter(function (e) { return e.date === today; }).length;
     var a = kind("anamnesis").filter(function (e) { return isoDay(e.createdAt) === today; }).length;
-    return '<div class="card"><h3>Heute</h3><dl class="meta"><dt>Fragebögen</dt><dd><b>' + a + '</b></dd><dt>Behandlungen</dt><dd><b>' + t + '</b></dd><dt>Patientinnen gesamt</dt><dd><b>' + kind("patient").length + '</b></dd></dl></div>' +
+    return '<div class="card"><h3>Heute</h3><dl class="meta"><dt>Fragebögen</dt><dd><b>' + a + '</b></dd><dt>Behandlungen</dt><dd><b>' + t + '</b></dd><dt>Termine</dt><dd><b>' + todayApCount() + '</b></dd><dt>Patientinnen gesamt</dt><dd><b>' + kind("patient").length + '</b></dd></dl></div>' +
       '<div class="card"><h3>Hinweis</h3><p style="font-size:14px;color:var(--muted);margin:0">Alle Daten liegen nur auf diesem Gerät. Bitte regelmäßig unter <a href="#" data-a="nav" data-v="backup">Datensicherung</a> eine Sicherung speichern.</p></div>';
   }
   // „Demnächst“: geplante Funktionen ohne Funktion (für Besucher sichtbar). Rechte Spalte, auf dem iPad im Feed.
@@ -690,8 +704,8 @@
     var today = isoDay(Date.now());
     var a = kind("anamnesis").filter(function (e) { return isoDay(e.createdAt) === today; }).length;
     var t = kind("treatment").filter(function (e) { return e.date === today; }).length;
-    var tiles = [["Fragebögen heute", a, I.tablet, "s1", 'data-a="nav" data-v="patients"'], ["Behandlungen heute", t, I.syringe, "s2", ""], ["Offene Einwilligungen", openCount(), I.sign, "s3", 'data-a="nav" data-v="open"'], ["Patientinnen", kind("patient").length, I.people, "s4", 'data-a="nav" data-v="patients"']];
-    return '<div class="stories">' + tiles.map(function (x) {
+    var tiles = [["Termine heute", todayApCount(), I.cal, "s5", 'data-a="nav" data-v="calendar"'], ["Fragebögen heute", a, I.tablet, "s1", 'data-a="nav" data-v="patients"'], ["Behandlungen heute", t, I.syringe, "s2", ""], ["Offene Einwilligungen", openCount(), I.sign, "s3", 'data-a="nav" data-v="open"'], ["Patientinnen", kind("patient").length, I.people, "s4", 'data-a="nav" data-v="patients"']];
+    return '<div class="stories n5">' + tiles.map(function (x) {
       var tag = x[4] ? "button" : "div";
       return '<' + tag + ' class="story ' + x[3] + '" ' + x[4] + '><span class="sic">' + x[2] + '</span><b>' + x[1] + '</b><span>' + x[0] + '</span></' + tag + '>';
     }).join("") + '</div>';
@@ -703,17 +717,60 @@
     DB.all.forEach(function (d) {
       if (pid && d.patientId !== pid) return;
       if (d.kind === "anamnesis" || d.kind === "treatment" || d.kind === "treatconsent" || d.kind === "log") items.push(d);
+      else if (pid && d.kind === "appointment") items.push(d);   // Termine nur in der Chronik der Patientin
     });
     return items.sort(function (a, b) { return b.createdAt - a.createdAt; });
   }
+  // Filter der Startseite: Patientin (Text), Behandlung, Monat. Zustand in S.fq / S.fArea / S.fMonth.
+  function feedFiltered() { return !!(S.fq || S.fArea || S.fMonth); }
+  function feedMatch(d) {
+    if (S.fArea && !((d.kind === "treatment" || d.kind === "treatconsent") && (d.areas || []).indexOf(S.fArea) >= 0)) return false;
+    if (S.fMonth && entryDay(d).slice(0, 7) !== S.fMonth) return false;
+    var q = (S.fq || "").trim().toLowerCase();
+    if (q) {
+      var p = patient(d.patientId);
+      var hay = [p ? fullName(p) : "", d.product, d.lot, (d.areas || []).join(" ")].join(" ").toLowerCase();
+      if (q.split(/\s+/).some(function (w) { return hay.indexOf(w) < 0; })) return false;
+    }
+    return true;
+  }
+  function feedAreaOptions(items) {
+    var seen = {}, out = [], add = function (a) { if (a && !seen[a]) { seen[a] = 1; out.push(a); } };
+    C.treatments.forEach(add);   // feste Reihenfolge wie im Behandlungsformular, danach frei eingetragene Bereiche
+    items.forEach(function (d) { if (d.kind === "treatment" || d.kind === "treatconsent") (d.areas || []).forEach(add); });
+    return out;
+  }
+  function feedMonthOptions(items) {
+    var seen = {};
+    items.forEach(function (d) { var m = entryDay(d).slice(0, 7); if (/^\d{4}-\d{2}$/.test(m)) seen[m] = 1; });
+    if (S.fMonth) seen[S.fMonth] = 1;
+    return Object.keys(seen).sort().reverse();
+  }
+  function feedFilterHtml(items) {
+    var opt = function (v, l, sel) { return '<option value="' + esc(v) + '"' + (v === sel ? " selected" : "") + '>' + esc(l) + '</option>'; };
+    return '<div class="card feedFilter"><div class="search">' + I.search + '<input id="fq" placeholder="Patientin oder Produkt" value="' + esc(S.fq || "") + '" ' + SEARCH_ATTR + '></div>' +
+      '<select id="fArea" aria-label="Behandlung">' + opt("", "Alle Behandlungen", S.fArea || "") + feedAreaOptions(items).map(function (a) { return opt(a, a, S.fArea); }).join("") + '</select>' +
+      '<select id="fMonth" aria-label="Monat">' + opt("", "Alle Monate", S.fMonth || "") + feedMonthOptions(items).map(function (m) { return opt(m, monthLabel(m + "-01"), S.fMonth); }).join("") + '</select></div>';
+  }
+  function feedListHtml() {
+    var all = feedItems(), f = feedFiltered();
+    var items = f ? all.filter(feedMatch).sort(function (a, b) { return tlTs(b) - tlTs(a); }) : all;
+    var n = S.feedN || 60, out = "";
+    if (f) out += '<div class="feedCount"><span>' + plural(items.length, "Beitrag", "Beiträge") + '</span><button class="btn" data-a="feedClear">Filter löschen</button></div>';
+    if (f && !items.length) return out + emptyState(I.search, "Keine Beiträge gefunden", "Bitte Filter prüfen.");
+    out += items.slice(0, n).map(function (d) { return postHtml(d, true); }).join("");
+    if (items.length > n) out += '<button class="btn feedMore" data-a="feedMore">Weitere Beiträge anzeigen (' + (items.length - n) + ')</button>';
+    return out;
+  }
+  function feedRefresh() { var el = $("#feedList"); if (el) el.innerHTML = safeRender(feedListHtml); }
   function feedView() {
     var items = feedItems();
     var composer = '<div class="card"><div class="composer"><span class="avatar">' + esc(practitionerInitials()) + '</span>' +
       '<button class="fake" data-a="newTreatmentPick">Was wurde heute behandelt?</button></div>' +
       '<div class="composerActions"><button data-a="startPatient"><span class="ci" style="color:#7a4b5c">' + I.tablet + '</span>Fragebogen</button><button data-a="newTreatmentPick"><span class="ci" style="color:#2e7d4f">' + I.syringe + '</span>Behandlung</button><button data-a="newTreatmentPick"><span class="ci" style="color:#b8945a">' + I.camera + '</span>Foto</button></div></div>';
-    var top = standaloneNote() + todayStrip() + composer + roadmapCard("rmFeed");   // rmFeed nur, wenn die rechte Spalte fehlt (iPad)
+    var top = standaloneNote() + todayStrip() + safeRender(todayCard) + composer + roadmapCard("rmFeed");   // rmFeed nur, wenn die rechte Spalte fehlt (iPad)
     if (!items.length) return top + emptyState(I.tablet, "Noch keine Einträge", "Lassen Sie die erste Patientin den Fragebogen am Tablet ausfüllen.", '<button class="btn primary" data-a="startPatient">' + I.tablet + 'Fragebogen starten</button>');
-    return top + items.slice(0, 60).map(function (d) { return postHtml(d, true); }).join("");
+    return top + feedFilterHtml(items) + '<div id="feedList">' + feedListHtml() + '</div>';
   }
   function photosHtml(d) {
     var list = photoList(d).map(function (p, i) { return { p: p, i: i, src: photoSrc(p) }; }).filter(function (x) { return x.src; });
@@ -725,10 +782,15 @@
     }).join("") + '</div>';
   }
   function postHtml(d, showPatient) {
+    if (d.kind === "appointment") return apPostHtml(d);
     var p = patient(d.patientId); if (!p) return "";
     var who = showPatient ? '<a href="#" data-a="profile" data-id="' + p.id + '" style="color:inherit;text-decoration:none">' + esc(fullName(p)) + '</a>' : esc(fullName(p));
     var KB = { anamnesis: ["kA", I.doc], treatment: ["kT", I.syringe], treatconsent: ["kC", I.sign], log: ["kL", I.gear] }[d.kind] || ["kL", I.gear];
-    var head = '<div class="postHead"><span class="avwrap">' + avatarHtml(p, "") + '<span class="kb ' + KB[0] + '">' + KB[1] + '</span></span><div><div class="who">' + who + ' <span style="font-weight:400;color:var(--muted)">' + verb(d) + '</span></div><div class="when" title="' + fmtDT(d.createdAt) + '">' + whenTxt(d.createdAt) + '</div></div></div>';
+    // Startseite: Beiträge der Praxis wie auf Facebook („Praxis › Patientin“), Datum und Behandlung gleich oben.
+    // Den Fragebogen füllt die Patientin selbst aus, er bleibt ihr Beitrag.
+    var pr = showPatient && d.kind !== "anamnesis";
+    var head = pr ? practiceHead(d, who, KB) :
+      '<div class="postHead"><span class="avwrap">' + avatarHtml(p, "") + '<span class="kb ' + KB[0] + '">' + KB[1] + '</span></span><div><div class="who">' + who + ' <span style="font-weight:400;color:var(--muted)">' + verb(d) + '</span></div><div class="when" title="' + fmtDT(d.createdAt) + '">' + whenTxt(d.createdAt) + '</div></div></div>';
     var body = "";
     if (d.kind === "anamnesis") {
       var yes = yesQs(d);
@@ -736,12 +798,12 @@
         (d.lang && d.lang !== "de" ? '<div class="facts">Ausgefüllt auf ' + LANG_DE[d.lang] + '</div>' : "");
     }
     if (d.kind === "treatment") {
-      var facts = [d.product, d.lot ? "Charge " + d.lot : "", d.amount ? d.amount + " ml" : "", d.behandler].filter(Boolean).map(esc);
+      var facts = [d.product, d.lot ? "Charge " + d.lot : "", d.amount && !pr ? d.amount + " ml" : "", pr ? "" : d.behandler].filter(Boolean).map(esc);   // Startseite: Menge und Behandlerin stehen schon oben
       var o = d.correctsId ? docById(d.correctsId) : null;
       var cr = DB.all.filter(function (x) { return x.correctsId === d.id; })[0];
       var tcd = d.consentId ? docById(d.consentId) : null;
       body = (d.notes ? '<p class="ptext">' + esc(d.notes) + '</p>' : "") +
-        '<div class="chips">' + (d.areas || []).map(function (a) { return '<span class="chip">' + esc(a) + '</span>'; }).join("") + (d.date !== isoDay(d.createdAt) ? '<span class="chip">Behandlung am ' + fmtDate(d.date) + '</span>' : "") + '</div>' +
+        (pr ? "" : '<div class="chips">' + (d.areas || []).map(function (a) { return '<span class="chip">' + esc(a) + '</span>'; }).join("") + (d.date !== isoDay(d.createdAt) ? '<span class="chip">Behandlung am ' + fmtDate(d.date) + '</span>' : "") + '</div>') +
         (facts.length ? '<div class="facts">' + facts.join("<i>·</i>") + '</div>' : "") +
         (tcd ? '<div class="facts">Einwilligung vom ' + fmtDT(tcd.createdAt) + '</div>' : (d.noConsentAck ? '<div class="facts">Ohne Einwilligung in der App (bestätigt)</div>' : "")) +
         (d.correctsId ? '<div class="note">Korrektur zum Eintrag vom ' + (o ? fmtDT(o.createdAt) : "") + '</div>' : "") +
@@ -750,7 +812,7 @@
     }
     if (d.kind === "treatconsent") {
       body = d.refused ? '<div class="chips"><span class="chip red">Behandlung abgelehnt</span></div>' :
-        '<div class="chips">' + (d.areas || []).map(function (a) { return '<span class="chip">' + esc(a) + '</span>'; }).join("") + '</div>' +
+        (pr ? "" : '<div class="chips">' + (d.areas || []).map(function (a) { return '<span class="chip">' + esc(a) + '</span>'; }).join("") + '</div>') +
         '<div class="facts">' + [d.product, d.cost ? d.cost + " €" : "", d.behandler ? "Aufgeklärt von " + d.behandler : ""].filter(Boolean).map(esc).join("<i>·</i>") + '</div>';
     }
     if (d.kind === "log") body = '<p style="margin:4px 0;color:var(--muted);font-size:14px">' + esc(d.text) + '</p>';
@@ -767,6 +829,25 @@
     }
     return '<div class="card post">' + head + body + acts + '</div>';
   }
+  function practiceHead(d, who, KB) {
+    var day = entryDay(d), late = d.kind === "treatment" && day !== isoDay(d.createdAt || 0);
+    var lbl = d.kind === "treatment" ? entryTitle(d) : d.kind === "treatconsent" ? (d.refused ? "Ablehnung" : "Aufklärung und Einwilligung") : d.type === "copy" ? "Abschrift" : "Änderung";
+    var when = lbl + " · " + wdIso(day) + " " + fmtIso(day) + (late ? " · nachgetragen am " + fmtDT(d.createdAt) : ", " + timeStr(d.createdAt || 0) + " Uhr") + (d.behandler ? " · " + esc(d.behandler) : "");
+    var t = feedHeadline(d);
+    return '<div class="postHead"><span class="avwrap"><span class="avatar prAv"><img src="mono.png" alt=""></span><span class="kb ' + KB[0] + '">' + KB[1] + '</span></span><div style="min-width:0">' +
+      '<div class="who">' + esc(C.practice.brand || C.practice.name) + ' <span class="whoSep">›</span> ' + who + '</div>' +
+      '<div class="when" title="Eingetragen ' + fmtDT(d.createdAt) + '">' + when + '</div></div></div>' +
+      (t ? '<div class="pTitle">' + esc(t) + '</div>' : "");
+  }
+  // Was gemacht wurde, in einer Zeile: „Lippen: Volumen, 1 ml“, „Kontrolle · Lippen: Volumen“
+  function feedHeadline(d) {
+    if (d.kind !== "treatment" && !(d.kind === "treatconsent" && !d.refused)) return "";
+    var t = realAreas(d).join(" + ");
+    if (d.kind === "treatment" && d.amount) t += (t ? ", " : "") + d.amount + " ml";
+    if (d.kind === "treatment" && (d.areas || []).indexOf("Kontrolle") >= 0) t = "Kontrolle" + (t ? " · " + t : "");
+    return t;
+  }
+  function entryTitle(d) { return d.correctsId ? "Korrektur" : isRealTreatment(d) ? "Behandlung" : (d.areas || []).indexOf("Kontrolle") >= 0 ? "Kontrolle" : photoList(d).length ? "Fotos" : "Eintrag"; }
   function verb(d) {
     if (d.kind === "anamnesis") return "hat den Gesundheitsfragebogen ausgefüllt";
     if (d.kind === "treatment") return "· Behandlung dokumentiert";
@@ -832,7 +913,7 @@
       '<div class="pname"><h1>' + esc(fullName(p)) + '</h1><div class="sub">' + (age(p.dob) != null ? age(p.dob) + " Jahre · " : "") + 'Patientin seit ' + fmtDate(p.createdAt) + ' · ' + byPatient("treatment", p.id).length + ' Behandlung(en)' + (p.lang && p.lang !== "de" ? " · Sprache: " + LANG_DE[p.lang] : "") + '</div>' +
       '<div class="chips">' + (an ? (yes.length ? yes.map(chipRed).join("") : '<span class="chip green">Fragebogen ohne Auffälligkeiten</span>') : '<span class="chip red">Kein Fragebogen</span>') +
       (changedSince ? '<span class="chip red">Fragebogen seit letzter Einwilligung geändert</span>' : "") + '</div></div>' +
-      '<div class="profileBtns"><button class="btn primary" data-a="newTreatment">' + I.plus + 'Behandlung</button><button class="btn" data-a="newConsent" data-id="' + p.id + '">' + I.sign + 'Aufklärung</button></div></div></div>' +
+      '<div class="profileBtns"><button class="btn primary" data-a="newTreatment">' + I.plus + 'Behandlung</button><button class="btn" data-a="apNewFor" data-id="' + p.id + '" aria-label="Termin planen">' + I.cal + '<span class="pbl">Termin</span></button><button class="btn" data-a="newConsent" data-id="' + p.id + '">' + I.sign + 'Aufklärung</button></div></div></div>' +
       '<div class="tabsBar"><div class="tabs">' + [["timeline", "Chronik"], ["info", "Info und Gesundheit"], ["photos", "Fotos und Verlauf (" + photos.length + ")"], ["docs", "Dokumente"]].map(function (t) { return '<button class="' + (tab === t[0] ? "active" : "") + '" data-a="tab" data-v="' + t[0] + '">' + t[1] + '</button>'; }).join("") + '</div>' +
       '<div class="tabsActions"><button class="btn" data-a="updateAnamnesis" aria-label="Fragebogen am Tablet">' + I.tablet + '<span class="bl">Fragebogen</span></button><button class="btn" data-a="printPatient" aria-label="Akte als PDF">' + I.print + '<span class="bl">PDF</span></button></div></div>' +
       // Fotos-Tab über die volle Breite (Vergleich braucht Platz), sonst Steckbrief links und Inhalt rechts.
@@ -842,7 +923,7 @@
   }
   function introCard(p, an) {
     var consentF = photoConsent(p.id);
-    return '<div class="card"><h3>Steckbrief</h3><dl class="meta">' +
+    return '<div class="card"><h3>Steckbrief</h3><dl class="meta">' + safeRender(function () { return nextApHtml(p); }) +
       '<dt>Geboren</dt><dd>' + (p.dob ? fmtDate(p.dob) : "") + '</dd>' + (p.sex ? '<dt>Geschlecht</dt><dd>' + esc(p.sex) + '</dd>' : "") +
       '<dt>Telefon</dt><dd><a href="tel:' + esc(p.phone) + '">' + esc(p.phone) + '</a></dd><dt>E-Mail</dt><dd style="word-break:break-all">' + esc(p.email) + '</dd>' +
       '<dt>Adresse</dt><dd>' + esc(p.street) + ', ' + esc(p.zip) + ' ' + esc(p.city) + '</dd>' +
@@ -876,19 +957,19 @@
       if (m !== lastM) { out.push('<div class="tlMonth"><span>' + esc(monthLabel(day)) + '</span></div>'); lastM = m; }
       var body = d.kind === "treatment" ? tlTreatmentHtml(d) : postHtml(d, false);
       if (!body) return;
-      var KB = { anamnesis: ["kA", I.doc], treatment: ["kT", I.syringe], treatconsent: ["kC", I.sign], log: ["kL", I.gear] }[d.kind] || ["kL", I.gear];
+      var KB = { anamnesis: ["kA", I.doc], treatment: ["kT", I.syringe], treatconsent: ["kC", I.sign], log: ["kL", I.gear], appointment: ["kP", I.cal] }[d.kind] || ["kL", I.gear];
       out.push('<div class="tlItem"><span class="tlDot ' + KB[0] + '">' + KB[1] + '</span>' + body + '</div>');
     });
     return timelineComposer(p) + '<div class="tl">' + out.join("") + '</div>';
   }
-  function tlTs(d) { return d.kind === "treatment" ? entryTs(d) : (d.createdAt || 0); }
+  function tlTs(d) { return d.kind === "treatment" ? entryTs(d) : d.kind === "appointment" ? (apTs(d) || d.createdAt || 0) : (d.createdAt || 0); }
   function tlTreatmentHtml(d) {
     var p = patient(d.patientId); if (!p) return "";
     var day = entryDay(d), late = day !== isoDay(d.createdAt || 0), by = d.behandler || "";
     var o = d.correctsId ? docById(d.correctsId) : null;
     var cr = DB.all.filter(function (x) { return x.correctsId === d.id; })[0];
     var tcd = d.consentId ? docById(d.consentId) : null;
-    var title = d.correctsId ? "Korrektur" : isRealTreatment(d) ? "Behandlung" : (d.areas || []).indexOf("Kontrolle") >= 0 ? "Kontrolle" : photoList(d).length ? "Fotos" : "Eintrag";
+    var title = entryTitle(d);
     var head = '<div class="postHead"><span class="avatar" title="' + esc(by) + '">' + esc(nameInitials(by)) + '</span><div>' +
       '<div class="who">' + title + ' <span class="tlDay">· ' + wdIso(day) + ' ' + fmtIso(day) + '</span></div>' +
       '<div class="when" title="Eingetragen ' + fmtDT(d.createdAt) + '">' + agoTxt(day) + (late ? " · nachgetragen am " + fmtDT(d.createdAt) : " · " + timeStr(d.createdAt) + " Uhr") + (by ? " · " + esc(by) : "") + '</div></div></div>';
@@ -1588,19 +1669,589 @@
     return '<div class="card"><h3>Einstellungen</h3>' +
       '<label class="f" for="setName">Name der Behandlerin (Standard)</label><input class="i" id="setName" value="' + esc(s.practitioner) + '">' +
       '<label class="f" for="setPin">PIN für den Praxisbereich (4 Ziffern)</label><input class="i" id="setPin" inputmode="numeric" maxlength="4" placeholder="neue PIN" value="" autocomplete="off">' +
+      calSettingsHtml() +
       '<p><button class="btn primary" data-a="saveSettings">Speichern</button></p>' +
-      '<h3 style="margin-top:24px">Demo</h3><p class="stepSub">Für Vorführungen: zwei Beispiel-Patientinnen mit Behandlungen und Fotos anlegen.</p><button class="btn" data-a="demo">Beispieldaten anlegen</button>' +
+      '<h3 style="margin-top:24px">Demo</h3><p class="stepSub">Für Vorführungen: zwei Beispiel-Patientinnen mit Behandlungen, Fotos und Terminen anlegen.</p><button class="btn" data-a="demo">Beispieldaten anlegen</button>' +
       '<h3 style="margin-top:24px;color:var(--red)">Beispieldaten löschen</h3><p class="stepSub">Löscht nur die Beispiel-Patientinnen mit allen Einträgen. Echte Patientinnen bleiben erhalten (Aufbewahrung 10 Jahre).</p><button class="btn danger" data-a="wipe">Beispieldaten löschen</button></div>';
+  }
+
+  // ---------------------------------------------------------------- KALENDER (Termine, nur Praxisbereich)
+  // Termine sind Planungsdaten, keine medizinische Dokumentation: Bearbeiten ist erlaubt, jede Änderung steht in history.
+  // Löschen gibt es nicht: Absagen setzt den Status "abgesagt", der Datensatz bleibt. Alle Zeiten sind Ortszeit "YYYY-MM-DDTHH:MM".
+  var AP_ST = ["geplant", "bestätigt", "erledigt", "abgesagt", "nicht erschienen"];
+  var AP_LBL = { "geplant": "Geplant", "bestätigt": "Bestätigt", "erledigt": "Erledigt", "abgesagt": "Abgesagt", "nicht erschienen": "Nicht erschienen" };
+  var AP_CLS = { "geplant": "stP", "bestätigt": "stB", "erledigt": "stE", "abgesagt": "stX", "nicht erschienen": "stN" };
+  var AP_DURS = [15, 30, 45, 60, 90];
+  var WD2 = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+  var WDL = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
+  function apTreatments() { return ["Beratung", "Kontrolle"].concat(C.treatments.filter(function (t) { return t !== "Kontrolle" && t !== "Sonstiges"; }), ["Fußpflege"]); }
+  function calCfg() {
+    var s = settings(), st = parseInt(s.calStart, 10), en = parseInt(s.calEnd, 10), du = parseInt(s.calDur, 10);
+    if (isNaN(st) || st < 0 || st > 22) st = 8;
+    if (isNaN(en) || en <= st || en > 24) en = Math.max(st + 1, 20);
+    return { start: st, end: en, sunday: !!s.calSunday, dur: AP_DURS.indexOf(du) >= 0 ? du : 30 };
+  }
+  function stLbl(st) { return AP_LBL[st] || String(st || ""); }
+  function stCls(st) { return AP_CLS[st] || "stP"; }
+  function localIso(d) { return isoDay(d) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+  function nowMin() { var n = new Date(); return n.getHours() * 60 + n.getMinutes(); }
+  function apDay(a) { return String((a && a.start) || "").slice(0, 10); }
+  function apMin(a) { var m = /T(\d{2}):(\d{2})/.exec((a && a.start) || ""); return m ? (+m[1]) * 60 + (+m[2]) : 0; }
+  function apDur(a) { var d = parseInt(a && a.duration, 10); return d > 0 ? d : 30; }
+  function apEnd(a) { return apMin(a) + apDur(a); }
+  function hm(min) { min = Math.max(0, Math.round(min)); return pad(Math.floor(min / 60)) + ":" + pad(min % 60); }
+  function apTs(a) { var p = isoParts(a && a.start), m = apMin(a); return p ? new Date(p[0], p[1] - 1, p[2], Math.floor(m / 60), m % 60).getTime() : 0; }
+  function apActive(a) { return a.status !== "abgesagt"; }
+  function apOpenSt(a) { return a.status === "geplant" || a.status === "bestätigt"; }
+  function apPatient(a) { return a && a.patientId ? patient(a.patientId) : null; }
+  function apName(a) { var p = apPatient(a); return p ? fullName(p) : (a.guestName || "Neue Kundin"); }
+  function apPhone(a) { var p = apPatient(a); return (p && p.phone) || a.guestPhone || ""; }
+  function shortName(a) {
+    var p = apPatient(a), n = p ? [p.first || "", p.last || ""] : String(a.guestName || "Neue Kundin").trim().split(/\s+/);
+    var first = n[0] || "", last = n.length > 1 ? n[n.length - 1] : "";
+    return first + (last ? " " + last.charAt(0) + "." : "");
+  }
+  function apsOn(iso) {
+    return kind("appointment").filter(function (a) { return apDay(a) === iso; })
+      .sort(function (x, y) { return (apMin(x) - apMin(y)) || ((x.createdAt || 0) - (y.createdAt || 0)); });
+  }
+  function todayApCount() { return apsOn(isoDay(Date.now())).filter(apActive).length; }
+  function nextAp(pid) {
+    var now = localIso(new Date());
+    return kind("appointment").filter(function (a) { return a.patientId === pid && apOpenSt(a) && String(a.start) >= now; })
+      .sort(function (x, y) { return x.start < y.start ? -1 : x.start > y.start ? 1 : 0; })[0];
+  }
+  function dowIso(iso) { var p = isoParts(iso); return p ? new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay() : 0; }
+  function dateLong(iso) { var p = isoParts(iso); return p ? WDL[dowIso(iso)] + ", " + p[2] + ". " + MONTHS[p[1] - 1] + " " + p[0] : ""; }
+  function dateShort(iso) { var p = isoParts(iso); return p ? WD2[dowIso(iso)] + " " + pad(p[2]) + "." + pad(p[1]) + "." : ""; }
+  function weekStart(iso) { return isoAddDays(iso, -((dowIso(iso) + 6) % 7)); }
+  // ISO-Kalenderwoche (Woche mit dem ersten Donnerstag ist KW 1)
+  function isoWeek(iso) {
+    var p = isoParts(iso); if (!p) return 0;
+    var d = new Date(Date.UTC(p[0], p[1] - 1, p[2])), dn = (d.getUTCDay() + 6) % 7;
+    d.setUTCDate(d.getUTCDate() - dn + 3);
+    var y = d.getUTCFullYear(), jan4 = new Date(Date.UTC(y, 0, 4)), w1 = new Date(Date.UTC(y, 0, 4 - ((jan4.getUTCDay() + 6) % 7)));
+    return 1 + Math.round((d.getTime() - w1.getTime() - 3 * 86400000) / (7 * 86400000));
+  }
+  function apHistWhen(start, dur) { var d = String(start).slice(0, 10), p = isoParts(d); return (p ? dateShort(d) + p[0] : "") + ", " + hm(apMin({ start: start })) + " Uhr, " + dur + " Min."; }
+  function apWhen(a) { return dateLong(apDay(a)) + " · " + hm(apMin(a)) + " bis " + hm(apEnd(a)) + " Uhr"; }
+  // Überschneidungen mit anderen, nicht abgesagten Terminen am selben Tag
+  function apConflicts(day, start, dur, exceptId) {
+    return apsOn(day).filter(function (x) { return x.id !== exceptId && apActive(x) && apMin(x) < start + dur && start < apEnd(x); });
+  }
+  function pct(v, span) { return (span > 0 ? v / span * 100 : 0).toFixed(3); }
+
+  // ---------- Ansicht
+  function calMode() { return S.calMode || ((window.innerWidth || 1024) <= 900 ? "day" : "week"); }
+  function calDays(mode, day) {
+    if (mode === "day") return [day];
+    var ws = weekStart(day), n = (calCfg().sunday || dowIso(day) === 0) ? 7 : 6, out = [];   // Sonntag immer zeigen, wenn er ausgewählt ist
+    for (var i = 0; i < n; i++) out.push(isoAddDays(ws, i));
+    return out;
+  }
+  function calTitle(mode, day) {
+    if (mode === "day") return dateLong(day);
+    if (mode === "month") return monthLabel(day);
+    var ds = calDays("week", day), a = isoParts(ds[0]), b = isoParts(ds[ds.length - 1]);
+    var range = a[0] !== b[0] ? a[2] + ". " + MONTHS[a[1] - 1] + " " + a[0] + " bis " + b[2] + ". " + MONTHS[b[1] - 1] + " " + b[0]
+      : a[1] !== b[1] ? a[2] + ". " + MONTHS[a[1] - 1] + " bis " + b[2] + ". " + MONTHS[b[1] - 1] + " " + b[0]
+      : a[2] + ". bis " + b[2] + ". " + MONTHS[b[1] - 1] + " " + b[0];
+    return "KW " + isoWeek(ds[0]) + " · " + range;
+  }
+  function calStep(dir) {
+    var mode = calMode(), d = isoParts(S.calDay) ? S.calDay : isoDay(Date.now());
+    if (mode === "month") { var p = isoParts(d); S.calDay = isoAddMonths(p[0] + "-" + pad(p[1]) + "-01", dir); return; }
+    if (mode === "week") {
+      var nd = isoAddDays(d, 7 * dir);
+      if (!calCfg().sunday && dowIso(nd) === 0) nd = isoAddDays(nd, -1);   // ohne Sonntag: Samstag derselben Woche
+      S.calDay = nd; return;
+    }
+    d = isoAddDays(d, dir);
+    if (!calCfg().sunday && dowIso(d) === 0) d = isoAddDays(d, dir);   // ohne Sonntag: Sa <-> Mo
+    S.calDay = d;
+  }
+  function calendarView() {
+    var today = isoDay(Date.now());
+    if (!isoParts(S.calDay)) S.calDay = today;
+    var mode = calMode(), day = S.calDay;
+    S._calToday = today; S._calShownMode = mode;
+    // Monat: neuer Termin standardmäßig heute (wenn im Monat), sonst am angezeigten Tag; nie an einem ausgeblendeten Sonntag
+    var newDay = day;
+    if (mode === "month") { newDay = today.slice(0, 7) === day.slice(0, 7) ? today : day; if (!calCfg().sunday && dowIso(newDay) === 0) newDay = isoAddDays(newDay, 1); }
+    var seg = '<div class="seg calSeg" role="group" aria-label="Ansicht">' + [["day", "Tag"], ["week", "Woche"], ["month", "Monat"]].map(function (x) {
+      return '<button class="' + (mode === x[0] ? "on" : "") + '" data-a="calMode" data-v="' + x[0] + '" aria-pressed="' + (mode === x[0] ? "true" : "false") + '">' + x[1] + '</button>';
+    }).join("") + '</div>';
+    var unit = { day: "Tag", week: "Woche", month: "Monat" }[mode];
+    var head = '<div class="card calHead"><div class="calBar">' +
+      '<button class="btn" data-a="calToday">Heute</button>' +
+      '<span class="calArrows"><button class="iconbtn" data-a="calPrev" aria-label="' + (mode === "week" ? "Vorherige" : "Vorheriger") + ' ' + unit + '">' + I.chevL + '</button>' +
+      '<button class="iconbtn" data-a="calNext" aria-label="' + (mode === "week" ? "Nächste" : "Nächster") + ' ' + unit + '">' + I.chevR + '</button></span>' +
+      '<h2 class="calTitle" aria-live="polite">' + esc(calTitle(mode, day)) + '</h2>' + seg +
+      '<span class="calActs">' + (mode === "day" ? '<button class="btn" data-a="calPrint" aria-label="Tagesplan drucken">' + I.print + '<span class="bl">Tagesplan drucken</span></button>' : "") +
+      '<button class="btn primary" data-a="apNew" data-v="' + newDay + '">' + I.plus + 'Termin</button></span></div></div>';
+    var body = mode === "month" ? calMonthHtml(day, today) : calGridHtml(calDays(mode, day), today, mode);
+    after(calAfter);
+    return head + body + (mode !== "month" ? calAgendaHtml(day) : "");
+  }
+  function calRange(days) {
+    var cfg = calCfg(), s = cfg.start * 60, e = cfg.end * 60;
+    days.forEach(function (d) { apsOn(d).forEach(function (a) { s = Math.min(s, Math.floor(apMin(a) / 60) * 60); e = Math.max(e, Math.min(1440, Math.ceil(apEnd(a) / 60) * 60)); }); });
+    return { s: s, e: Math.max(e, s + 60) };
+  }
+  // Überschneidende Termine nebeneinander: zusammenhängende Gruppen bilden, freie Spalte suchen
+  function calLayout(list) {
+    var out = [], group = [], cols = [], gEnd = -1;
+    function flush() { var n = cols.length; group.forEach(function (g) { g.n = n; out.push(g); }); group = []; cols = []; gEnd = -1; }
+    list.forEach(function (a) {
+      var s = apMin(a), e = Math.max(apEnd(a), s + 15);
+      if (group.length && s >= gEnd) flush();
+      var c = 0; while (c < cols.length && cols[c] > s) c++;
+      cols[c] = e; group.push({ a: a, c: c }); gEnd = Math.max(gEnd, e);
+    });
+    flush();
+    return out;
+  }
+  function calEvHtml(g, r, mode) {
+    var a = g.a, s = apMin(a), e = Math.max(apEnd(a), s + 15), span = r.e - r.s, w = 100 / g.n, short = apDur(a) <= 15, tr = a.treatment || "";
+    var top = pct(Math.max(0, s - r.s), span), h = pct(Math.min(e, r.e) - Math.max(s, r.s), span);
+    // Inhalt in .evIn: oben angeheftet (WebKit zentriert Button-Inhalte sonst senkrecht und schneidet oben ab).
+    // Rechts bleibt ein schmaler Streifen frei, damit man daneben einen parallelen Termin antippen kann.
+    var gapPx = g.c === g.n - 1 ? 8 : 2, nm = mode === "day" ? apName(a) : shortName(a);
+    return '<button class="calEv ' + stCls(a.status) + (short ? " short" : "") + '" data-a="apOpen" data-id="' + esc(a.id) + '" style="top:' + top + '%;height:' + h + '%;left:' + (g.c * w).toFixed(3) + '%;width:calc(' + w.toFixed(3) + '% - ' + gapPx + 'px)"' +
+      ' aria-label="' + esc(hm(s) + " bis " + hm(apEnd(a)) + " Uhr, " + apName(a) + (tr ? ", " + tr : "") + ", " + stLbl(a.status)) + '"><span class="evIn">' +
+      '<span class="evL"><span class="evT">' + hm(s) + (mode === "day" && !short ? " bis " + hm(apEnd(a)) : "") + '</span> <b>' + esc(nm) + '</b></span>' +
+      (tr ? '<span class="evS">' + esc(tr) + (mode === "day" && a.status !== "geplant" ? " · " + esc(stLbl(a.status)) : "") + '</span>' : "") +
+      (mode === "day" && a.notes && apDur(a) >= 45 ? '<span class="evN">' + esc(a.notes) + '</span>' : "") + '</span></button>';
+  }
+  function calGridHtml(days, today, mode) {
+    var r = calRange(days), span = r.e - r.s, rows = Math.round(span / 15), nm = nowMin();
+    S._calR = r; S._calDays = days;
+    var gut = '<div class="calGut" aria-hidden="true">';
+    for (var hh = r.s; hh < r.e; hh += 60) gut += '<span style="top:' + pct(hh - r.s, span) + '%">' + hm(hh) + '</span>';
+    gut += '</div>';
+    var heads = days.length > 1 ? '<div class="calDays"><div class="calGutH"></div>' + days.map(function (d) {
+      var n = apsOn(d).filter(apActive).length;
+      return '<button class="calDh' + (d === today ? " today" : "") + (d === S.calDay ? " sel" : "") + '" data-a="calGoDay" data-v="' + d + '" aria-label="' + esc(dateLong(d) + ", " + plural(n, "Termin", "Termine") + ", Tagesansicht öffnen") + '"' + (d === today ? ' aria-current="date"' : "") + '>' +
+        '<span>' + WD2[dowIso(d)] + '</span><b>' + isoParts(d)[2] + '</b>' + (n ? '<i>' + n + '</i>' : "") + '</button>';
+    }).join("") + '</div>' : "";
+    var cols = days.map(function (d) {
+      var slots = "", lbl = dateShort(d);
+      for (var i = 0; i < rows; i++) {
+        var m = r.s + i * 15;
+        slots += '<div class="calSlot q' + ((m % 60) / 15) + '" data-a="calSlot" data-v="' + d + '" data-m="' + m + '" role="button" aria-label="Neuer Termin ' + lbl + ' ' + hm(m) + ' Uhr"></div>';
+      }
+      // Abgesagte Termine liegen in voller Breite darunter und nehmen aktiven Terminen keinen Platz weg
+      var list = apsOn(d), act = list.filter(apActive), canc = list.filter(function (x) { return !apActive(x); });
+      var evs = calLayout(canc).concat(calLayout(act)).map(function (g) { return calEvHtml(g, r, mode); }).join("");
+      var now = d === today ? '<div class="calNow" id="calNow" style="top:' + pct(nm - r.s, span) + '%' + (nm < r.s || nm > r.e ? ';display:none' : "") + '" aria-hidden="true"></div>' : "";
+      return '<div class="calCol' + (d === today ? " today" : "") + '">' + slots + evs + now + '</div>';
+    }).join("");
+    return '<div class="card calCard ' + (mode === "day" ? "calDayV" : "calWeekV") + '">' + heads +
+      '<div class="calScroll" id="calScroll"><div class="calBody">' + gut + '<div class="calCols">' + cols + '</div></div></div></div>';
+  }
+  function calMonthHtml(day, today) {
+    var p = isoParts(day), first = p[0] + "-" + pad(p[1]) + "-01", last = isoAddDays(isoAddMonths(first, 1), -1);
+    var d = weekStart(first), end = isoAddDays(weekStart(last), 6), cells = [];
+    while (dayNum(d) <= dayNum(end)) {
+      var all = apsOn(d), list = all.filter(apActive).concat(all.filter(function (x) { return !apActive(x); })), more = list.length - 3, act = all.filter(apActive).length;   // aktive zuerst
+      cells.push('<div class="cmDay' + (d.slice(0, 7) !== first.slice(0, 7) ? " out" : "") + (d === today ? " today" : "") + '" data-a="calGoDay" data-v="' + d + '" role="button" tabindex="0" aria-label="' + esc(dateLong(d) + ", " + plural(act, "Termin", "Termine")) + '">' +
+        '<span class="cmNum">' + isoParts(d)[2] + '</span>' +
+        list.slice(0, 3).map(function (a) { return '<span class="cmEv ' + stCls(a.status) + '">' + hm(apMin(a)) + ' ' + esc(shortName(a)) + '</span>'; }).join("") +
+        (more > 0 ? '<span class="cmMore">+' + more + ' weitere</span>' : "") + '</div>');
+      d = isoAddDays(d, 1);
+    }
+    return '<div class="card calCard calMonthV"><div class="cmHead" aria-hidden="true">' + ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"].map(function (w) { return '<span>' + w + '</span>'; }).join("") + '</div>' +
+      '<div class="cmGrid">' + cells.join("") + '</div></div>';
+  }
+  function apRowsHtml(list) {
+    return '<div class="agList">' + list.map(function (a) {
+      var c = stCls(a.status);
+      return '<button class="agRow ' + c + '" data-a="apOpen" data-id="' + esc(a.id) + '"><span class="agTime"><b>' + hm(apMin(a)) + '</b><small>' + apDur(a) + ' Min.</small></span>' +
+        '<span class="agMain"><b>' + esc(apName(a)) + '</b><span>' + esc(a.treatment || "Termin") + (a.patientId ? "" : " · Neue Kundin") + '</span></span>' +
+        '<span class="stChip ' + c + '">' + esc(stLbl(a.status)) + '</span></button>';
+    }).join("") + '</div>';
+  }
+  // Tagesliste unter dem Raster (nur hochkant sichtbar, siehe CSS)
+  function calAgendaHtml(day) {
+    var list = apsOn(day);
+    return '<div class="card calAgenda"><div class="agHead"><h3>' + esc(dateLong(day)) + '</h3><span class="stepSub">' + plural(list.filter(apActive).length, "Termin", "Termine") + '</span></div>' +
+      (list.length ? apRowsHtml(list) : '<p class="stepSub">Keine Termine an diesem Tag.</p><button class="btn primary" data-a="apNew" data-v="' + day + '">' + I.plus + 'Termin anlegen</button>') + '</div>';
+  }
+  // Startseite: Termine von heute
+  function todayCard() {
+    var today = isoDay(Date.now()), list = apsOn(today);
+    return '<div class="card todayCard"><div class="agHead"><h3>Heute · ' + esc(dateLong(today)) + '</h3><a href="#" data-a="nav" data-v="calendar">Kalender öffnen</a></div>' +
+      (list.length ? apRowsHtml(list) + '<div class="tcFoot"><button class="btn" data-a="apNew" data-v="' + today + '">' + I.plus + 'Termin anlegen</button></div>'
+        : emptyState(I.cal, "Heute keine Termine", "Termine für heute erscheinen hier und im Kalender.", '<button class="btn primary" data-a="apNew" data-v="' + today + '">' + I.plus + 'Termin anlegen</button>', true)) + '</div>';
+  }
+  function nextApHtml(p) {
+    var a = nextAp(p.id);
+    return '<dt>Nächster Termin</dt><dd>' + (a ? '<a href="#" data-a="apOpen" data-id="' + esc(a.id) + '">' + esc(dateShort(apDay(a)) + isoParts(apDay(a))[0] + ", " + hm(apMin(a)) + " Uhr") + '</a>' + (a.treatment ? '<br><span class="stepSub">' + esc(a.treatment) + '</span>' : "")
+      : 'kein Termin · <a href="#" data-a="apNewFor" data-id="' + esc(p.id) + '">planen</a>') + '</dd>';
+  }
+  // Beitrag in der Chronik der Patientin
+  function apPostHtml(a) {
+    var p = apPatient(a); if (!p) return "";
+    var day = apDay(a), c = stCls(a.status);
+    var title = { "geplant": "Termin geplant", "bestätigt": "Termin bestätigt", "erledigt": "Termin wahrgenommen", "abgesagt": "Termin abgesagt", "nicht erschienen": "Nicht erschienen" }[a.status] || "Termin";
+    var head = '<div class="postHead"><span class="avatar apAv">' + I.cal + '</span><div><div class="who">' + title + ' <span class="tlDay">· ' + wdIso(day) + ' ' + fmtIso(day) + '</span></div>' +
+      '<div class="when">' + hm(apMin(a)) + ' bis ' + hm(apEnd(a)) + ' Uhr · ' + agoTxt(day) + '</div></div></div>';
+    var body = '<div class="chips">' + (a.treatment ? '<span class="chip">' + esc(a.treatment) + '</span>' : "") + '<span class="chip stChip ' + c + '">' + esc(stLbl(a.status)) + '</span></div>' +
+      (a.notes ? '<p class="ptext">' + esc(a.notes) + '</p>' : "");
+    return '<div class="card post tlPost apPost ' + c + '">' + head + body + '<div class="postActions"><button data-a="apOpen" data-id="' + esc(a.id) + '">' + I.cal + 'Details</button>' +
+      (apOpenSt(a) ? '<button data-a="apEdit" data-id="' + esc(a.id) + '">' + I.sign + 'Bearbeiten</button>' : "") + '</div></div>';
+  }
+  // Raster an die passende Stelle scrollen, rote Linie jede Minute nachführen (nur solange der Kalender sichtbar ist)
+  // Rasterhöhe messen statt schätzen (Symbolleiste kann umbrechen, 100vh enthält in Safari die Browserleisten);
+  // Kopfzeile der Wochentage um die Breite einer klassischen Scrollleiste einrücken (Windows), damit die Spalten passen.
+  function calFit() {
+    var sc = $("#calScroll"); if (!sc) return;
+    try {
+      var ih = window.innerHeight, rc = sc.getBoundingClientRect ? sc.getBoundingClientRect() : null;
+      if (ih > 0 && rc && !isNaN(rc.top)) {
+        var free = ih - (rc.top + (window.pageYOffset || 0)) - 16;
+        sc.style.maxHeight = Math.max(260, (window.innerWidth || 1024) <= 900 ? Math.round(free * 0.75) : Math.round(free)) + "px";
+      }
+      var dh = sc.previousElementSibling, sb = sc.offsetWidth - sc.clientWidth;
+      if (dh && dh.classList && dh.classList.contains("calDays")) dh.style.paddingRight = (sb > 0 && sb < 40 ? sb : 0) + "px";
+    } catch (e) { /* nur Optik */ }
+  }
+  var calRz = null;
+  function calOnResize() {
+    clearTimeout(calRz);
+    calRz = setTimeout(function () {
+      if (S.mode !== "panel" || S.view !== "calendar") return;
+      // Drehen des iPads: automatische Ansicht (hochkant Tag, quer Woche) neu wählen
+      if (!S.calMode && calMode() !== S._calShownMode && !$("#modal").innerHTML) { S._calSc = null; render(); return; }
+      calFit();
+    }, 250);
+  }
+  window.addEventListener("resize", calOnResize);
+  window.addEventListener("orientationchange", calOnResize);
+  function calAfter() {
+    var sc = $("#calScroll"), r = S._calR;
+    calFit();
+    if (sc && r) {
+      if (S._calSc != null) sc.scrollTop = S._calSc;
+      else {
+        var sl = sc.querySelector ? sc.querySelector(".calSlot") : null, sh = (sl && sl.offsetHeight) || 24, target = calCfg().start * 60, nm = nowMin();
+        var days = S._calDays || [], today = isoDay(Date.now());
+        if (days.indexOf(today) >= 0 && nm >= r.s && nm <= r.e) target = nm - 60;
+        else {
+          var firsts = []; days.forEach(function (d) { var l = apsOn(d); if (l.length) firsts.push(apMin(l[0])); });
+          if (firsts.length) target = Math.min.apply(null, firsts) - 30;
+        }
+        sc.scrollTop = Math.max(0, (target - r.s) / 15 * sh);
+      }
+    }
+    S._calSc = null;
+    calTimerOn();
+  }
+  var calTimer = null;
+  function calTimerOn() {
+    if (calTimer) return;
+    calTimer = setInterval(function () {
+      if (S.mode !== "panel" || S.view !== "calendar") { clearInterval(calTimer); calTimer = null; return; }
+      if (document.hidden) return;
+      var nt = isoDay(Date.now());
+      if (nt !== S._calToday && !$("#modal").innerHTML) {   // Mitternacht: „heute“ wandert weiter
+        if (S.calDay === S._calToday) { S.calDay = nt; S._calSc = null; S._keepScroll = true; render(); }   // nur, wenn sie auf „heute“ stand
+        else calRerender();
+        return;
+      }
+      calNowPaint();
+    }, 60000);
+  }
+  function calNowPaint() {
+    var el = $("#calNow"), r = S._calR; if (!el || !r) return;
+    var m = nowMin();
+    if (m < r.s || m > r.e) { el.style.display = "none"; return; }
+    el.style.display = ""; el.style.top = pct(m - r.s, r.e - r.s) + "%";
+  }
+  // Hintergrund neu aufbauen, ohne dass Seite oder Raster springen (z. B. nach dem Speichern)
+  function calRerender() {
+    if (S.mode !== "panel") return;
+    var sc = $("#calScroll"); S._calSc = (S.view === "calendar" && sc) ? sc.scrollTop : null;
+    S._keepScroll = true; render();
+  }
+
+  // ---------- Terminformular
+  function apDefaultMin(day) {
+    var cfg = calCfg(), m = cfg.start * 60;
+    if (day === isoDay(Date.now())) m = Math.max(m, Math.ceil((nowMin() + 1) / 15) * 15);
+    return Math.min(m, cfg.end * 60 - 15, 1440 - 15);
+  }
+  function apChipSel(sel, v) { $all(sel).forEach(function (b) { var on = b.getAttribute("data-v") === v; b.classList.toggle("sel", on); if (b.hasAttribute("aria-pressed")) b.setAttribute("aria-pressed", on ? "true" : "false"); }); }
+  function apPListHtml(q) {
+    q = String(q || "").toLowerCase().trim();
+    var list = kind("patient").filter(function (p) { return !q || fullName(p).toLowerCase().indexOf(q) >= 0 || (p.phone || "").indexOf(q) >= 0; })
+      .sort(function (a, b) { return (b.updatedAt || b.createdAt) - (a.updatedAt || a.createdAt); }).slice(0, q ? 12 : 6);
+    if (!list.length) return '<p class="stepSub apNone">' + (q ? "Keine Patientin gefunden. Für eine neue Kundin „Neue Kundin“ antippen." : "Noch keine Patientinnen.") + '</p>';
+    return list.map(function (p) { return '<button class="navitem" data-a="apPick" data-id="' + esc(p.id) + '">' + avatarHtml(p, "") + '<span class="nt">' + esc(fullName(p)) + (p.phone ? '<small>' + esc(p.phone) + '</small>' : "") + '</span></button>'; }).join("");
+  }
+  function apKeepGuest() { var n = $("#apGName"), t = $("#apGPhone"); if (S.ap && n) { S.ap.gName = n.value; S.ap.gPhone = t ? t.value : ""; } }
+  function apWhoHtml() {
+    var A = S.ap, p = A.pid ? patient(A.pid) : null;
+    if (p) return '<div class="apSel">' + avatarHtml(p, "") + '<span class="apSelN"><b>' + esc(fullName(p)) + '</b>' + (p.phone ? '<small>' + esc(p.phone) + '</small>' : "") + '</span><button class="btn" data-a="apWhoChange">Ändern</button></div>';
+    if (A.guest) return '<div class="apGuest"><div class="row"><div><label class="f req" for="apGName">Name der neuen Kundin</label><input class="i" id="apGName" value="' + esc(A.gName || "") + '" ' + AC_NAME + ' placeholder="Vorname Nachname"></div>' +
+      '<div><label class="f" for="apGPhone">Telefon</label><input class="i" id="apGPhone" type="tel" value="' + esc(A.gPhone || "") + '" autocomplete="off"></div></div>' +
+      '<p class="stepSub apHint">Füllt sie heute den Fragebogen mit diesem Namen aus, wird der Termin automatisch mit ihrer Akte verknüpft.</p>' +
+      '<button class="linkBtn" data-a="apWhoChange">Stattdessen bestehende Patientin wählen</button></div>';
+    return '<div class="search apSearch">' + I.search + '<input id="apQ" placeholder="Name oder Telefon" ' + SEARCH_ATTR + ' aria-label="Patientin suchen"></div>' +
+      '<div class="apPList" id="apPList">' + apPListHtml("") + '</div>' +
+      '<button class="btn apGuestBtn" data-a="apGuest">' + I.plus + 'Neue Kundin (noch ohne Akte)</button>';
+  }
+  function apWhoPaint() { var w = $("#apWho"); if (w && S.ap) w.innerHTML = apWhoHtml(); apWarnPaint(); }
+  function apModal(o) {
+    o = o || {};
+    var a = o.id ? docById(o.id) : null, cfg = calCfg();
+    if (o.id && (!a || a.kind !== "appointment")) return;
+    var day = a ? apDay(a) : (isoParts(o.day) ? String(o.day).slice(0, 10) : (S.view === "calendar" && isoParts(S.calDay) ? S.calDay : isoDay(Date.now())));
+    var min = a ? apMin(a) : (o.min != null && !isNaN(o.min) ? Math.max(0, Math.min(1425, Math.round(o.min / 5) * 5)) : apDefaultMin(day));
+    S.ap = { id: a ? a.id : null, pid: a ? (a.patientId || null) : (o.pid && patient(o.pid) ? o.pid : null), guest: a ? !a.patientId : false,
+      gName: a ? a.guestName || "" : "", gPhone: a ? a.guestPhone || "" : "", dur: a ? apDur(a) : (o.dur || cfg.dur), status: a ? (AP_ST.indexOf(a.status) >= 0 ? a.status : "geplant") : "geplant" };
+    var A = S.ap, h0 = Math.floor(min / 60), m0 = min % 60, tr = a ? a.treatment || "" : (o.treatment || "");
+    var hours = "", mins = "", hFrom = Math.min(6, cfg.start, h0), hTo = Math.max(22, cfg.end - 1, h0);
+    for (var h = hFrom; h <= hTo; h++) hours += '<option value="' + h + '"' + (h === h0 ? " selected" : "") + '>' + pad(h) + '</option>';
+    var mList = [0, 15, 30, 45]; if (mList.indexOf(m0) < 0) { mList.push(m0); mList.sort(function (x, y) { return x - y; }); }
+    mList.forEach(function (m) { mins += '<option value="' + m + '"' + (m === m0 ? " selected" : "") + '>' + pad(m) + '</option>'; });
+    var durs = AP_DURS.slice(); if (durs.indexOf(A.dur) < 0) { durs.push(A.dur); durs.sort(function (x, y) { return x - y; }); }
+    modal(mHead(a ? "Termin bearbeiten" : "Neuer Termin") + '<div class="modalBody apForm">' +
+      '<label class="f req">Patientin</label><div id="apWho">' + apWhoHtml() + '</div>' +
+      '<div class="row apWhen"><div><label class="f req" for="apDate">Datum</label><input class="i" type="date" id="apDate" value="' + day + '"></div>' +
+      '<div><label class="f req" for="apH">Beginn</label><div class="apTime"><select class="i" id="apH" aria-label="Stunde">' + hours + '</select><span>:</span><select class="i" id="apM" aria-label="Minuten">' + mins + '</select><span class="apUhr">Uhr</span></div></div></div>' +
+      '<label class="f">Dauer</label><div class="chips" id="apDurs" role="group" aria-label="Dauer">' + durs.map(function (d) {
+        return '<button class="chip' + (d === A.dur ? " sel" : "") + '" data-a="apDur" data-v="' + d + '" aria-pressed="' + (d === A.dur ? "true" : "false") + '">' + d + ' Min.</button>';
+      }).join("") + '</div>' +
+      '<label class="f" for="apTr">Behandlung</label><div class="chips apTrs" role="group" aria-label="Vorschläge">' + apTreatments().map(function (t) {
+        return '<button class="chip' + (t === tr ? " sel" : "") + '" data-a="apTr" data-v="' + esc(t) + '">' + esc(t) + '</button>';
+      }).join("") + '</div>' +
+      '<input class="i" id="apTr" value="' + esc(tr) + '" maxlength="80" placeholder="Behandlung oder Anlass (frei)" autocomplete="off" spellcheck="true">' +
+      '<label class="f" for="apNotes">Notiz</label><textarea class="i" id="apNotes" placeholder="z. B. Wunsch der Kundin, Erinnerung, Anzahlung">' + esc(a ? a.notes || "" : "") + '</textarea>' +
+      '<label class="f">Status</label><div class="chips" id="apSts" role="group" aria-label="Status">' + AP_ST.map(function (st) {
+        return '<button class="chip' + (st === A.status ? " sel" : "") + '" data-a="apSt" data-v="' + st + '" aria-pressed="' + (st === A.status ? "true" : "false") + '">' + stLbl(st) + '</button>';
+      }).join("") + '</div>' +
+      '<div class="warnbox hidden" id="apWarn" role="status"></div><div class="err" id="apErr" role="alert"></div></div>' +
+      '<div class="modalFoot"><button class="btn" data-a="closeModal">Abbrechen</button><button class="btn primary" data-a="apSave">' + (a ? "Änderungen speichern" : "Termin speichern") + '</button></div>');
+    apWarnPaint(day, min, A.dur);
+  }
+  function fieldVal(sel) { var e = $(sel); return e ? String(e.value == null ? "" : e.value) : ""; }
+  // Hinweis auf Überschneidungen (blockiert nicht)
+  function apWarnPaint(day, min, dur) {
+    var w = $("#apWarn"), A = S.ap; if (!w || !A) return;
+    if (day == null) {
+      day = fieldVal("#apDate").slice(0, 10);
+      var h = parseInt(fieldVal("#apH"), 10), mi = parseInt(fieldVal("#apM"), 10);
+      min = isNaN(h) || isNaN(mi) ? null : h * 60 + mi; dur = A.dur;
+    }
+    var list = isoParts(day) && min != null && A.status !== "abgesagt" ? apConflicts(day, min, +dur || 30, A.id) : [];
+    if (!list.length) { w.innerHTML = ""; w.classList.add("hidden"); return; }
+    w.innerHTML = '<b>Überschneidung:</b> ' + list.map(function (x) { return esc(hm(apMin(x)) + " bis " + hm(apEnd(x)) + " Uhr, " + apName(x) + (x.treatment ? " (" + x.treatment + ")" : "")); }).join("; ") +
+      '. Der Termin kann trotzdem gespeichert werden.';
+    w.classList.remove("hidden");
+  }
+  function apSave(btn) {
+    var A = S.ap; if (!A) return;
+    function fail(m) { if (btn) btn.disabled = false; var e = $("#apErr"); if (e) { e.textContent = m; if (e.scrollIntoView) e.scrollIntoView({ block: "center" }); } }
+    var old = A.id ? docById(A.id) : null;
+    if (A.id && !old) return fail("Dieser Termin wurde nicht gefunden.");
+    var pid = A.pid && patient(A.pid) ? A.pid : null, gName = "", gPhone = "";
+    if (!pid) {
+      if (!A.guest) return fail("Bitte eine Patientin wählen oder „Neue Kundin“ antippen.");
+      gName = fieldVal("#apGName").replace(/\s+/g, " ").trim().slice(0, 80); gPhone = fieldVal("#apGPhone").trim().slice(0, 40);
+      if (!gName) return fail("Bitte den Namen der neuen Kundin eingeben.");
+    }
+    var day = fieldVal("#apDate").slice(0, 10), dp = isoParts(day), h = parseInt(fieldVal("#apH"), 10), mi = parseInt(fieldVal("#apM"), 10);
+    if (!dp || isoFromUTC(new Date(Date.UTC(dp[0], dp[1] - 1, dp[2]))) !== day || dp[0] < 2000 || dp[0] > 2100) return fail("Bitte ein gültiges Datum wählen.");
+    if (isNaN(h) || isNaN(mi) || h < 0 || h > 23 || mi < 0 || mi > 59) return fail("Bitte eine gültige Uhrzeit wählen.");
+    var dur = parseInt(A.dur, 10);
+    if (!(dur > 0 && dur <= 600)) return fail("Bitte die Dauer wählen.");
+    if (h * 60 + mi + dur > 1440) return fail("Der Termin muss am selben Tag enden. Bitte Beginn oder Dauer ändern.");
+    var start = day + "T" + pad(h) + ":" + pad(mi), tr = fieldVal("#apTr").trim().slice(0, 80), notes = fieldVal("#apNotes").trim().slice(0, 2000);
+    var st = AP_ST.indexOf(A.status) >= 0 ? A.status : "geplant", now = Date.now(), doc, msg;
+    var pp = pid ? patient(pid) : null;
+    if (!old) {
+      doc = { id: uid(), kind: "appointment", patientId: pid, guestName: pid ? "" : gName, guestPhone: pid ? "" : gPhone, start: start, duration: dur, treatment: tr, notes: notes, status: st,
+        createdAt: now, updatedAt: now, history: [{ at: now, text: "Termin angelegt: " + apHistWhen(start, dur) + (tr ? ", " + tr : "") + (st !== "geplant" ? ", Status " + stLbl(st) : "") }] };
+      if (pp && pp.demo) doc.demo = true;
+      msg = "Termin gespeichert";
+    } else {
+      var ch = [], oldName = apName(old);
+      if (old.start !== start || apDur(old) !== dur) ch.push("Zeit geändert: von " + apHistWhen(old.start, apDur(old)) + " auf " + apHistWhen(start, dur));
+      if ((old.patientId || null) !== pid || (!pid && (old.guestName || "") !== gName)) ch.push("Patientin geändert: von " + oldName + " auf " + (pp ? fullName(pp) : gName));
+      else if (!pid && (old.guestPhone || "") !== gPhone) ch.push("Telefon geändert");
+      if ((old.treatment || "") !== tr) ch.push("Behandlung: " + (tr || "keine Angabe"));
+      if ((old.notes || "") !== notes) ch.push("Notiz geändert");
+      if (old.status !== st) ch.push("Status: " + stLbl(st));
+      if (!ch.length) { closeModal(); toast("Keine Änderungen"); return; }
+      doc = Object.assign({}, old, { patientId: pid, guestName: pid ? (old.guestName || "") : gName, guestPhone: pid ? (old.guestPhone || "") : gPhone, start: start, duration: dur,
+        treatment: tr, notes: notes, status: st, updatedAt: now, history: (Array.isArray(old.history) ? old.history : []).concat(ch.map(function (t) { return { at: now, text: t }; })) });
+      // Beispiel nur, solange es bei Beispieldaten bleibt; sonst würde „Beispieldaten löschen“ einen echten Termin entfernen
+      if (pp ? pp.demo : (old.demo && !old.patientId && (old.guestName || "") === gName)) doc.demo = true; else delete doc.demo;
+      msg = "Termin geändert";
+    }
+    var clash = apActive(doc) ? apConflicts(day, h * 60 + mi, dur, doc.id) : [];
+    DB.put(doc).then(function () {
+      closeModal();
+      if (S.view === "calendar") S.calDay = day;
+      calRerender();
+      toast(msg + (clash.length ? ". Hinweis: überschneidet sich mit " + clash.map(apName).join(", ") : ""));
+    }).catch(function (er) { fail("Speichern fehlgeschlagen. Bitte App schließen und neu öffnen. " + errMsg(er)); });
+  }
+  // Kontrolltermin 14 Tage nach der Behandlung: gleicher Wochentag, Uhrzeit auf 15 Min. gerundet, 15 Min., „Kontrolle“
+  function apControl(pid, tid) {
+    if (!patient(pid)) return;
+    var t = tid ? docById(tid) : null, base = t && isoParts(t.date) ? t.date : isoDay(Date.now()), cfg = calCfg();
+    var m = Math.round(nowMin() / 15) * 15;
+    m = Math.max(cfg.start * 60, Math.min(m, cfg.end * 60 - 15));
+    var d = isoAddDays(base, 14), td = isoDay(Date.now());
+    if (d < td) d = isoAddDays(td, 1);   // nachgetragene Behandlung: nicht in der Vergangenheit planen
+    if (!cfg.sunday && dowIso(d) === 0) d = isoAddDays(d, 1);
+    apModal({ pid: pid, day: d, min: m, dur: 15, treatment: "Kontrolle" });
+  }
+  // ---------- Details
+  function apDetails(id) {
+    var a = docById(id); if (!a || a.kind !== "appointment") return;
+    var p = apPatient(a), c = stCls(a.status);
+    var who = p ? '<button class="apWhoBtn" data-a="profile" data-id="' + esc(p.id) + '">' + avatarHtml(p, "md") + '<span class="apWhoT"><b>' + esc(fullName(p)) + '</b><small>Akte öffnen' + (p.phone ? " · " + esc(p.phone) : "") + '</small></span>' + I.arrow + '</button>'
+      : '<div class="apWhoBtn guest"><span class="avatar md">' + esc(nameInitials(a.guestName || "Neue Kundin")) + '</span><span class="apWhoT"><b>' + esc(a.guestName || "Neue Kundin") + '</b><small>Neue Kundin, noch keine Akte' + (a.guestPhone ? ' · <a href="tel:' + esc(a.guestPhone) + '">' + esc(a.guestPhone) + '</a>' : "") + '</small></span></div>';
+    var stBtns = [["bestätigt", "Bestätigt", I.check], ["erledigt", "Erledigt", I.check], ["nicht erschienen", "Nicht erschienen", I.close]].map(function (x) {
+      var on = a.status === x[0];
+      return '<button class="btn' + (on ? " on" : "") + '" data-a="apStatus" data-id="' + esc(a.id) + '" data-v="' + x[0] + '" aria-pressed="' + (on ? "true" : "false") + '"' + (on ? " disabled" : "") + '>' + x[2] + x[1] + '</button>';
+    }).join("") + (a.status === "abgesagt"
+      ? '<button class="btn" data-a="apStatus" data-id="' + esc(a.id) + '" data-v="geplant">' + I.cal + 'Wieder einplanen</button>'
+      : '<button class="btn danger" data-a="apStatus" data-id="' + esc(a.id) + '" data-v="abgesagt">' + I.close + 'Absagen</button>');
+    var hist = (Array.isArray(a.history) ? a.history : []).slice().reverse();
+    modal(mHead("Termin") + '<div class="modalBody apDetail">' + who +
+      '<div class="apWhenBig"><b>' + esc(dateLong(apDay(a))) + '</b><span>' + hm(apMin(a)) + ' bis ' + hm(apEnd(a)) + ' Uhr · ' + apDur(a) + ' Min.</span></div>' +
+      '<dl class="meta"><dt>Behandlung</dt><dd>' + esc(a.treatment || "keine Angabe") + '</dd><dt>Status</dt><dd><span class="stChip ' + c + '">' + esc(stLbl(a.status)) + '</span></dd>' +
+      (a.notes ? '<dt>Notiz</dt><dd class="apNote">' + esc(a.notes) + '</dd>' : "") + '</dl>' +
+      '<div class="apStBtns" role="group" aria-label="Status ändern">' + stBtns + '</div>' +
+      (hist.length ? '<h3 class="apHistT">Verlauf</h3><ul class="apHist">' + hist.map(function (x) { return '<li><time>' + fmtDT(x.at) + '</time>' + esc(x.text) + '</li>'; }).join("") + '</ul>' : "") + '</div>' +
+      '<div class="modalFoot"><button class="btn" data-a="apIcs" data-id="' + esc(a.id) + '">' + I.cal + 'In iPad-Kalender</button><button class="btn" data-a="apEdit" data-id="' + esc(a.id) + '">' + I.sign + 'Bearbeiten</button><button class="btn primary" data-a="closeModal">Fertig</button></div>');
+  }
+  function apSetStatus(id, st) {
+    var a = docById(id); if (!a || a.kind !== "appointment" || AP_ST.indexOf(st) < 0 || a.status === st) return;
+    if (st === "abgesagt" && !confirm("Termin absagen? Er bleibt als abgesagt im Kalender sichtbar.")) return;
+    var now = Date.now(), txt = st === "geplant" && a.status === "abgesagt" ? "Wieder eingeplant" : "Status: " + stLbl(st);
+    var nd = Object.assign({}, a, { status: st, updatedAt: now, history: (Array.isArray(a.history) ? a.history : []).concat([{ at: now, text: txt }]) });
+    DB.put(nd).then(function () { calRerender(); apDetails(id); toast(st === "abgesagt" ? "Termin abgesagt" : txt); })
+      .catch(function (er) { toast("Speichern fehlgeschlagen. " + errMsg(er)); });
+  }
+  // ---------- .ics für den iPad-Kalender (Ortszeit ohne Zeitzone, wird als lokale Zeit übernommen)
+  function icsEsc(s) { return String(s == null ? "" : s).replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;"); }
+  function icsLocal(start, addMin) {
+    var p = isoParts(start), m = apMin({ start: start }) + (addMin || 0); if (!p) return "";
+    var d = new Date(Date.UTC(p[0], p[1] - 1, p[2], 0, m));
+    return d.getUTCFullYear() + pad(d.getUTCMonth() + 1) + pad(d.getUTCDate()) + "T" + pad(d.getUTCHours()) + pad(d.getUTCMinutes()) + "00";
+  }
+  // Zeilen nach UTF-8-Bytes falten (RFC 5545: max. 75 Oktette), nie zwischen zwei Hälften eines Surrogatpaars
+  function icsFold(line) {
+    var out = "", n = 0;
+    for (var i = 0; i < line.length; i++) {
+      var c = line.charCodeAt(i), ch = line.charAt(i), b;
+      if (c >= 0xD800 && c <= 0xDBFF && i + 1 < line.length && line.charCodeAt(i + 1) >= 0xDC00 && line.charCodeAt(i + 1) <= 0xDFFF) { ch += line.charAt(i + 1); i++; b = 4; }
+      else b = c < 0x80 ? 1 : c < 0x800 ? 2 : 3;
+      if (n + b > 74) { out += "\r\n "; n = 0; }
+      out += ch; n += b;
+    }
+    return out;
+  }
+  function apIcs(a) {
+    var n = new Date(), stamp = n.getUTCFullYear() + pad(n.getUTCMonth() + 1) + pad(n.getUTCDate()) + "T" + pad(n.getUTCHours()) + pad(n.getUTCMinutes()) + pad(n.getUTCSeconds()) + "Z";
+    var desc = [a.treatment, a.notes, apPhone(a) ? "Tel. " + apPhone(a) : ""].filter(Boolean).join("\n");
+    var L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Aestheticbook//Termine//DE", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "BEGIN:VEVENT",
+      "UID:" + a.id + "@aestheticbook", "DTSTAMP:" + stamp, "DTSTART:" + icsLocal(a.start, 0), "DTEND:" + icsLocal(a.start, apDur(a)),
+      "SUMMARY:" + icsEsc(apName(a) + (a.treatment ? ", " + a.treatment : "")), "LOCATION:" + icsEsc(C.practice.name + ", " + C.practice.address)];
+    if (desc) L.push("DESCRIPTION:" + icsEsc(desc));
+    if (a.status === "abgesagt") L.push("STATUS:CANCELLED"); else if (a.status === "bestätigt") L.push("STATUS:CONFIRMED");
+    L.push("END:VEVENT", "END:VCALENDAR");
+    return L.map(icsFold).join("\r\n") + "\r\n";
+  }
+  function apExportIcs(id) {
+    var a = docById(id); if (!a || a.kind !== "appointment") return;
+    shareFile("termin-" + apDay(a) + "-" + hm(apMin(a)).replace(":", "") + ".ics", apIcs(a), "text/calendar", "Termin für den Kalender bereit", "Export fehlgeschlagen");
+  }
+  // ---------- Tagesplan drucken
+  function printDay(iso) {
+    var list = apsOn(iso);
+    var h = printLogo() + '<h1>Tagesplan: ' + esc(dateLong(iso)) + '</h1><p>' + practiceLine() + '<br>Erstellt am ' + fmtDT(Date.now()) + ' · ' + plural(list.filter(apActive).length, "Termin", "Termine") + '</p>' +
+      (list.length ? '<table class="dayPlan"><tr><th>Zeit</th><th>Patientin</th><th>Telefon</th><th>Behandlung</th><th>Status</th><th>Notiz</th></tr>' + list.map(function (a) {
+        return '<tr' + (a.status === "abgesagt" ? ' class="dpX"' : "") + '><td><b>' + hm(apMin(a)) + '</b> bis ' + hm(apEnd(a)) + '</td><td>' + esc(apName(a)) + (a.patientId ? "" : " (neue Kundin)") + '</td><td>' + esc(apPhone(a)) +
+          '</td><td>' + esc(a.treatment || "") + '</td><td>' + esc(stLbl(a.status)) + '</td><td>' + esc(a.notes || "") + '</td></tr>';
+      }).join("") + '</table>' : '<p>Keine Termine an diesem Tag.</p>');
+    doPrint(h);
+  }
+  // ---------- Hinweis mit Aktion (z. B. Kontrolltermin planen)
+  function dropActToast() { var t = S._actToast; S._actToast = null; clearTimeout(S._actT); if (t && t.remove) t.remove(); }
+  function toastAct(msg, label, attrs) {
+    dropActToast();
+    var t = document.createElement("div"); t.className = "toast toastAct"; t.setAttribute("role", "status");
+    t.innerHTML = '<span>' + esc(msg) + '</span><button class="btn" ' + attrs + '>' + I.cal + esc(label) + '</button>';
+    document.body.appendChild(t); S._actToast = t;
+    S._actT = setTimeout(function () { if (S._actToast === t) dropActToast(); }, 10000);
+  }
+  // ---------- Neue Patientin hat den Fragebogen ausgefüllt: heutigen Termin der „Neuen Kundin“ mit gleichem Namen verknüpfen
+  function normName(s) { return String(s || "").toLowerCase().replace(/\s+/g, " ").trim(); }
+  function apLinkGuests(pid, person) {
+    var fi = normName(person.first), la = normName(person.last); if (!fi || !la) return [];
+    var today = isoDay(Date.now()), n1 = fi + " " + la, n2 = la + " " + fi;
+    return kind("appointment").filter(function (a) { var g = normName(a.guestName); return !a.patientId && apDay(a) === today && (g === n1 || g === n2); }).map(function (a) {
+      var now = Date.now();
+      var nd = Object.assign({}, a, { patientId: pid, updatedAt: now, history: (Array.isArray(a.history) ? a.history : []).concat([{ at: now, text: "Mit Akte verknüpft: Fragebogen am Tablet ausgefüllt" }]) });
+      delete nd.demo;   // jetzt Termin einer echten Patientin (neu angelegt über den Fragebogen)
+      return DB.put(nd);
+    });
+  }
+  // ---------- Einstellungen
+  function calSettingsHtml() {
+    var c = calCfg(), o = function (from, to, sel) { var h = ""; for (var i = from; i <= to; i++) h += '<option value="' + i + '"' + (i === sel ? " selected" : "") + '>' + pad(i) + ':00</option>'; return h; };
+    return '<h3 style="margin-top:24px">Kalender</h3><div class="row"><div><label class="f" for="setCalStart">Sprechzeiten ab</label><select class="i" id="setCalStart">' + o(5, 14, c.start) + '</select></div>' +
+      '<div><label class="f" for="setCalEnd">bis</label><select class="i" id="setCalEnd">' + o(12, 24, c.end) + '</select></div></div>' +
+      '<div class="row"><div><label class="f" for="setCalDur">Standarddauer eines Termins</label><select class="i" id="setCalDur">' + AP_DURS.map(function (d) { return '<option value="' + d + '"' + (d === c.dur ? " selected" : "") + '>' + d + ' Min.</option>'; }).join("") + '</select></div>' +
+      '<div><label class="check calSun"><input type="checkbox" id="setCalSun"' + (c.sunday ? " checked" : "") + '><span>Sonntag in der Wochenansicht zeigen</span></label></div></div>';
+  }
+  function calSettingsRead(s) {
+    var cs = parseInt(fieldVal("#setCalStart"), 10), ce = parseInt(fieldVal("#setCalEnd"), 10), cd = parseInt(fieldVal("#setCalDur"), 10), sun = $("#setCalSun");
+    if (!isNaN(cs) && !isNaN(ce)) { if (ce <= cs) return "Das Ende der Sprechzeiten muss nach dem Beginn liegen."; s.calStart = cs; s.calEnd = ce; }
+    if (AP_DURS.indexOf(cd) >= 0) s.calDur = cd;
+    if (sun) s.calSunday = !!sun.checked;
+    return "";
+  }
+  // ---------- Beispieltermine (diese und nächste Woche, verschiedene Status, eine neue Kundin)
+  function demoAppointments(pids, now) {
+    var today = isoDay(now), ps = [];
+    function day(off) { var d = isoAddDays(today, off); if (off !== 0 && dowIso(d) === 0) d = isoAddDays(d, off < 0 ? -1 : 1); return d; }   // „heute“ bleibt heute, auch am Sonntag
+    var plan = [
+      [1, -2, "10:30", 30, "Kontrolle", "erledigt", "Kontur gleichmäßig, nichts nachzuarbeiten."],
+      [0, -1, "15:00", 30, "Beratung", "nicht erschienen", "Telefonisch nicht erreicht."],
+      [0, 0, "10:00", 30, "Lippen: Volumen", "bestätigt", "Auffrischung besprochen, bringt alte Fotos mit."],
+      [1, 0, "10:15", 15, "Kontrolle", "geplant", ""],
+      [-1, 0, "16:00", 30, "Beratung", "geplant", "Interesse an Lippen, Anfrage über Instagram."],
+      [1, 1, "12:00", 45, "Nasolabialfalten", "bestätigt", ""],
+      [0, 3, "09:30", 30, "Skinbooster", "abgesagt", "Krank, meldet sich wieder."],
+      [1, 7, "11:00", 60, "Wangen / Jochbein", "geplant", ""],
+      [0, 9, "14:00", 15, "Kontrolle", "geplant", ""]
+    ];
+    plan.forEach(function (x, i) {
+      var pid = x[0] >= 0 ? pids[x[0]] : null, created = now - (10 - i) * 3600000, hist = [{ at: created, text: "Termin angelegt (Beispieldaten)" }];
+      if (x[5] !== "geplant") hist.push({ at: created + 600000, text: "Status: " + stLbl(x[5]) });
+      ps.push(DB.put({ id: uid(), kind: "appointment", patientId: pid, guestName: pid ? "" : "Laura Neumann", guestPhone: pid ? "" : "0170 0000000", start: day(x[1]) + "T" + x[2], duration: x[3],
+        treatment: x[4], notes: x[6], status: x[5], createdAt: created, updatedAt: created + (hist.length > 1 ? 600000 : 0), history: hist, demo: true }));
+    });
+    return ps;
   }
 
   // ---------------------------------------------------------------- MODALS
   function modal(html, wide) {
+    dropActToast();   // Hinweis mit Aktion nie über einem Fenster (sonst ersetzt ein Tippen das offene Formular)
     $("#modal").innerHTML = '<div class="modalBg"><div class="modal ' + (wide ? "wide" : "") + '">' + html + '</div></div>';
     document.body.style.overflow = "hidden";
+    fitModal();
   }
   function closeModal() {
     $("#modal").innerHTML = ""; document.body.style.overflow = ""; document.body.classList.remove("handover");
-    S.pads = null; S.photoTok = null; S._pinKey = null;
+    S.pads = null; S.photoTok = null; S._pinKey = null; S.ap = null;
   }
   function mHead(t) { return '<div class="modalHead"><span style="width:44px"></span><h2>' + t + '</h2><button class="iconbtn" data-a="closeModal" aria-label="Schließen">' + I.close + '</button></div>'; }
 
@@ -1871,7 +2522,7 @@
     x.stroke(); return c.toDataURL("image/png");
   }
   function makeDemo() {
-    var now = Date.now(), ps = [], pr = settings().practitioner;
+    var now = Date.now(), ps = [], pr = settings().practitioner, pids = [];
     var people = [
       { first: "Anna", last: "Beispiel", dob: "1991-04-12", sex: "weiblich", street: "Musterstraße 1", zip: "10115", city: "Berlin", phone: "0151 0000000", email: "anna@example.com", height: "168", weight: "60" },
       { first: "Julia", last: "Muster", dob: "1986-09-30", sex: "weiblich", street: "Beispielweg 5", zip: "10585", city: "Berlin", phone: "0160 0000000", email: "julia@example.com", height: "172", weight: "64" }
@@ -1921,7 +2572,9 @@
         if (s.result) entry(isoAddMonths(s.start, 3), 11, { areas: [s.area, "Kontrolle"], notes: s.result.notes, photos: [photo({ kind: "ergebnis", caption: s.result.caption, o: s.result.o }, "nach 3 Monaten")] });
       });
       ps.push(DB.put(Object.assign({ id: pid, kind: "patient", lang: "de", createdAt: t0, updatedAt: lastTs, demo: true }, pp)));
+      pids[k] = pid;
     });
+    ps = ps.concat(demoAppointments(pids, now));
     return Promise.all(ps);
   }
 
@@ -1931,8 +2584,11 @@
     var a = el.getAttribute("data-a"), id = el.getAttribute("data-id"), v = el.getAttribute("data-v");
     if (el.tagName === "A") e.preventDefault();
     var f = S.flow;
+    if (/^(cal|ap)[A-Z]/.test(a) && S.mode !== "panel") return;   // Kalender nur im Praxisbereich, nie im Kiosk
     switch (a) {
       case "noop": break;
+      case "feedClear": S.fq = S.fArea = S.fMonth = ""; S.feedN = 60; S._keepScroll = true; render(); break;
+      case "feedMore": S.feedN += 60; feedRefresh(); break;
       case "setLang":
         if (LANGS.indexOf(v) < 0) break;
         if (S.mode === "patient" && S.flow) { collectFlow(); S.flow.err = ""; }
@@ -1971,6 +2627,7 @@
         S._keepScroll = true; f.err = ""; render(); break;
       case "sigClear": if (S.sigPad) S.sigPad.clear(); break;
       case "nav":
+        if (v === "calendar") S.calDay = isoDay(Date.now());
         S.view = v; S.pid = null; resetCmp(); S.phArea = ""; clearPrint(); render();
         if (el.classList.contains("searchBtn")) { var q2 = $("#q2"); if (q2) q2.focus(); }
         break;
@@ -2074,10 +2731,42 @@
         guard(function () { if (!S.lbPhoto) return; delete FX.mem[srcHash(S.lbPhoto.src)]; faceLbRun(); faceLbPaint(); });
         break;
       case "printPatient": printPatient(id && patient(id) ? id : S.pid); break;
+      // Kalender und Termine
+      case "calMode": if (v === "day" || v === "week" || v === "month") { S.calMode = v; render(); } break;
+      case "calToday": S.calDay = isoDay(Date.now()); render(); break;
+      case "calPrev": case "calNext": calStep(a === "calNext" ? 1 : -1); render(); break;
+      case "calGoDay": if (isoParts(v)) { S.calDay = v.slice(0, 10); S.calMode = "day"; render(); } break;
+      case "calSlot": guard(function () { apModal({ day: v, min: +el.getAttribute("data-m") }); }); break;
+      case "calPrint": guard(function () { printDay(isoParts(S.calDay) ? S.calDay : isoDay(Date.now())); }); break;
+      case "apNew": guard(function () { apModal({ day: v }); }); break;
+      case "apNewFor": guard(function () { apModal({ pid: id }); }); break;
+      case "apOpen": guard(function () { apDetails(id); }); break;
+      case "apEdit": guard(function () { apModal({ id: id }); }); break;
+      case "apControl": dropActToast(); if ($("#modal").innerHTML) break; guard(function () { apControl(id, v); }); break;
+      case "apPick": if (S.ap && patient(id)) { S.ap.pid = id; S.ap.guest = false; apWhoPaint(); } break;
+      case "apGuest": if (S.ap) { S.ap.pid = null; S.ap.guest = true; apWhoPaint(); var gn = $("#apGName"); if (gn && !isTouch) gn.focus(); } break;
+      case "apWhoChange": if (S.ap) { apKeepGuest(); S.ap.pid = null; S.ap.guest = false; apWhoPaint(); } break;
+      case "apDur":
+        if (S.ap && +v > 0) { S.ap.dur = +v; apChipSel("#apDurs .chip", v); apWarnPaint(); }
+        break;
+      case "apTr":
+        var ti = $("#apTr"); if (ti) ti.value = v || "";
+        apChipSel(".apTrs .chip", v);
+        break;
+      case "apSt":
+        if (S.ap && AP_ST.indexOf(v) >= 0) { S.ap.status = v; apChipSel("#apSts .chip", v); apWarnPaint(); }
+        break;
+      case "apSave": el.disabled = true; guard(function () { apSave(el); }); break;
+      case "apStatus": guard(function () { apSetStatus(id, v); }); break;
+      case "apIcs": guard(function () { apExportIcs(id); }); break;
       case "exportData": exportData(); break;
       case "saveSettings":
-        var s = settings(); s.practitioner = $("#setName").value.trim() || s.practitioner;
-        var np = $("#setPin").value.trim(); if (np) { if (!/^\d{4}$/.test(np)) { toast("PIN muss 4 Ziffern haben"); break; } s.pin = np; }
+        // Auf einer Kopie arbeiten: bei einem Fehler bleibt nichts halb geändert im Speicher (z. B. eine neue, nicht gespeicherte PIN)
+        var s = Object.assign({}, settings());
+        var np = $("#setPin").value.trim(); if (np && !/^\d{4}$/.test(np)) { toast("PIN muss 4 Ziffern haben"); break; }
+        var calErr = calSettingsRead(s); if (calErr) { toast(calErr); break; }
+        s.practitioner = $("#setName").value.trim() || s.practitioner;
+        if (np) s.pin = np;
         DB.put(s).then(function () { toast("Gespeichert"); render(); }).catch(function (er) { toast("Speichern fehlgeschlagen. Bitte App schließen und neu öffnen. " + errMsg(er)); });
         break;
       case "demo":
@@ -2112,6 +2801,8 @@
       $("#cText").innerHTML = consentTextHtml(S.consent.lang, el.checked);
       if (S.pads && S.pads.cp) { S.pads.cp.clear(); S.pads.cb.clear(); }
     }
+    if ((el.id === "apDate" || el.id === "apH" || el.id === "apM") && S.ap) apWarnPaint();
+    if (el.id === "fArea" || el.id === "fMonth") { S[el.id] = el.value; S.feedN = 60; feedRefresh(); return; }
     if (el.id === "tDate" && S.tPid) { var w = $("#tNoConsent"); if (w) w.classList.toggle("hidden", !!consentFor(S.tPid, el.value)); }
     var ac = el.getAttribute("data-a-change");
     if (ac === "addPhoto") {
@@ -2147,6 +2838,8 @@
       var q2 = $("#q2"); if (q2) { q2.focus(); try { q2.setSelectionRange(S.q.length, S.q.length); } catch (er) { /* ignore */ } }
       return;
     }
+    if (t.id === "fq") { S.fq = t.value; S.feedN = 60; feedRefresh(); return; }   // nur die Liste, das Eingabefeld bleibt
+    if (t.id === "apQ") { var apl = $("#apPList"); if (apl) apl.innerHTML = apPListHtml(t.value); return; }
     if (t.hasAttribute && t.hasAttribute("data-pcap")) {
       var npc = S.newPhotos && S.newPhotos[+t.getAttribute("data-pcap")]; if (npc) npc.caption = t.value;
       return;
@@ -2162,12 +2855,33 @@
 
   // Tastatur offen: feste Fußleiste fließt mit dem Inhalt (iPad)
   function isTextField(el) { return !!el && (el.tagName === "TEXTAREA" || el.tagName === "SELECT" || (el.tagName === "INPUT" && !/^(checkbox|radio|file|button|submit)$/i.test(el.type))); }
-  document.addEventListener("focusin", function (e) { if (isTouch && isTextField(e.target)) document.body.classList.add("kbd"); });
-  document.addEventListener("focusout", function () { setTimeout(function () { if (!isTextField(document.activeElement)) document.body.classList.remove("kbd"); }, 60); });
+  // Fenster bei offener Tastatur auf den sichtbaren Bereich begrenzen (iPad: position:fixed wird von der Tastatur nicht verkleinert)
+  var VV = window.visualViewport || null;
+  function fitModal() {
+    try {
+      var bg = document.querySelector(".modalBg"); if (!bg || !bg.style) return;
+      if (VV && document.body.classList.contains("kbd")) { bg.style.top = VV.offsetTop + "px"; bg.style.height = VV.height + "px"; bg.style.bottom = "auto"; }
+      else { bg.style.top = ""; bg.style.height = ""; bg.style.bottom = ""; }
+    } catch (e) { /* nur Optik */ }
+  }
+  if (VV && VV.addEventListener) { VV.addEventListener("resize", fitModal); VV.addEventListener("scroll", fitModal); }
+  document.addEventListener("focusin", function (e) {
+    var t = e.target;
+    if (!isTouch || !isTextField(t)) return;
+    document.body.classList.add("kbd"); fitModal();
+    if (t.closest && t.closest(".modalBody")) setTimeout(function () { if (document.activeElement === t && t.scrollIntoView) t.scrollIntoView({ block: "center" }); }, 300);
+  });
+  document.addEventListener("focusout", function () { setTimeout(function () { if (!isTextField(document.activeElement)) document.body.classList.remove("kbd"); fitModal(); }, 60); });
+  // iOS zeigt :active (Rückmeldung beim Antippen) nur, wenn ein touchstart-Listener existiert
+  document.addEventListener("touchstart", function () {}, { passive: true });
 
   // Automatische Sperre nach 5 Min. ohne Bedienung (nie, solange ein Fenster offen ist)
   var IDLE = 5 * 60000, lastAct = Date.now();
-  function lockIfIdle() { if (S.mode === "panel" && !$("#modal").innerHTML && Date.now() - lastAct >= IDLE) { S.resumePid = null; goKiosk(); } }
+  // Ausnahme: Termin-Details und Terminformular (nur Planungsdaten, zeigen aber Namen und Telefonnummern)
+  function lockIfIdle() {
+    var mh = $("#modal").innerHTML, safe = !mh || /class="modalBody ap(Detail|Form)"/.test(mh);
+    if (S.mode === "panel" && safe && Date.now() - lastAct >= IDLE) { S.resumePid = null; goKiosk(); }
+  }
   ["pointerdown", "keydown"].forEach(function (ev) { document.addEventListener(ev, function () { lastAct = Date.now(); }, true); });
   setInterval(lockIfIdle, 30000);
   document.addEventListener("visibilitychange", function () { if (!document.hidden) lockIfIdle(); });
@@ -2192,7 +2906,12 @@
     }
     doc.consentId = tc ? tc.id : null; doc.noConsentAck = !tc && ack;
     var p = patient(pid); p.updatedAt = Date.now();
-    Promise.all([DB.put(doc), DB.put(p)]).then(function () { closeModal(); S.mode = "panel"; S.view = "profile"; S.pid = pid; S.tab = "timeline"; resetCmp(); render(); toast("In der Akte gespeichert"); })
+    Promise.all([DB.put(doc), DB.put(p)]).then(function () {
+      closeModal(); S.mode = "panel"; S.view = "profile"; S.pid = pid; S.tab = "timeline"; resetCmp(); render();
+      // Nach einer Behandlung: Kontrolltermin mit einem Tippen planen
+      if (!correctsId && isRealTreatment(doc)) toastAct("In der Akte gespeichert", "Kontrolltermin in 14 Tagen planen", 'data-a="apControl" data-id="' + esc(pid) + '" data-v="' + esc(doc.id) + '"');
+      else toast("In der Akte gespeichert");
+    })
       .catch(function (er) { fail("Speichern fehlgeschlagen. Bitte App schließen und neu öffnen. " + errMsg(er)); });
   }
 
@@ -2218,29 +2937,32 @@
     }).catch(function (er) { fail("Speichern fehlgeschlagen. Bitte App schließen und neu öffnen. " + errMsg(er)); });
   }
 
-  // Sicherung: auf dem iPad über die Teilen-Ansicht („In Dateien sichern“), sonst als Download.
-  function exportData() {
-    var d = new Date(), name = "aestheticbook-sicherung-" + isoDay(d) + "-" + pad(d.getHours()) + pad(d.getMinutes()) + ".json";
-    var json = JSON.stringify({ app: "aestheticbook", exportedAt: Date.now(), docs: DB.all });
+  // Datei teilen oder herunterladen: auf dem iPad über die Teilen-Ansicht („In Dateien sichern“), sonst als Download.
+  // Wird für die Sicherung (JSON) und für Termine (.ics) benutzt.
+  function shareFile(name, text, type, okMsg, failMsg) {
     if (isIOS() || isStandalone()) {
       var file = null;
       try {
         if (navigator.share && navigator.canShare) {
-          file = new File([json], name, { type: "application/json" });
-          if (!navigator.canShare({ files: [file] })) { file = new File([json], name, { type: "text/plain" }); if (!navigator.canShare({ files: [file] })) file = null; }
+          file = new File([text], name, { type: type });
+          if (!navigator.canShare({ files: [file] })) { file = new File([text], name, { type: "text/plain" }); if (!navigator.canShare({ files: [file] })) file = null; }
         }
       } catch (er) { file = null; }
       if (file) {
-        navigator.share({ files: [file] }).then(function () { toast("Sicherung erstellt"); })
-          .catch(function (er) { if (er && er.name !== "AbortError") toast("Sicherung fehlgeschlagen: " + errMsg(er)); });
+        navigator.share({ files: [file] }).then(function () { toast(okMsg); })
+          .catch(function (er) { if (er && er.name !== "AbortError") toast(failMsg + ": " + errMsg(er)); });
         return;
       }
       if (isStandalone()) { toast("Teilen ist hier nicht verfügbar. Bitte Aestheticbook über https öffnen."); return; }
     }
-    var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([json], { type: "application/json" })); a.download = name;
+    var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: type })); a.download = name;
     document.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 60000);
-    toast("Sicherung erstellt");
+    toast(okMsg);
+  }
+  function exportData() {
+    var d = new Date(), name = "aestheticbook-sicherung-" + isoDay(d) + "-" + pad(d.getHours()) + pad(d.getMinutes()) + ".json";
+    shareFile(name, JSON.stringify({ app: "aestheticbook", exportedAt: Date.now(), docs: DB.all }), "application/json", "Sicherung erstellt", "Sicherung fehlgeschlagen");
   }
   function importData(file) {
     var fr = new FileReader();

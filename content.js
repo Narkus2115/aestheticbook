@@ -3,6 +3,8 @@ window.AB_CONTENT = {
   version: "2026-10-11",
   practice: {
     name: "Aesthetic Harmony",
+    // Autor der Beiträge auf der Startseite („Aesthetic Harmony Wysocka › Patientin“)
+    brand: "Aesthetic Harmony Wysocka",
     owner: "Samanta Wysocka, Heilpraktikerin",
     address: "Arcostraße 11, 10587 Berlin",
     city: "Berlin",
