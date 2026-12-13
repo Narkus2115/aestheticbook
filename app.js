@@ -1613,13 +1613,49 @@
     if (!skinApi()) return emptyState(I.sparkle, "Hautanalyse", "Die Hautanalyse wird auf diesem Gerät nicht unterstützt oder das Analysemodul ist noch nicht geladen. Bitte die App einmal mit Internetverbindung öffnen.");
     var done = kind("skinanalysis").sort(function (a, b) { return b.createdAt - a.createdAt; }).slice(0, 12);
     return '<div class="card"><h3>Hautanalyse</h3><p class="stepSub">Foto des Gesichts von vorn, bei gleichmäßigem Licht und ohne Make-up. Die Auswertung läuft auf diesem Gerät und zeigt Rötung, Pigment, Linien und Glanz nach Zonen. Kosmetische Bildauswertung, keine Diagnose.</p>' +
-      '<div class="xActs"><label class="btn primary big">' + I.camera + 'Foto aufnehmen<input type="file" accept="image/*" capture="user" data-a-change="skinPhoto" style="display:none"></label><label class="btn big">' + I.photo + 'Aus Galerie<input type="file" accept="image/*" data-a-change="skinPhoto" style="display:none"></label></div>' +
+      '<div class="xActs">' + (skinCamOk() ? '<button class="btn primary big" data-a="skinCam">' + I.camera + 'Mit dem Tablet fotografieren</button>'
+        : '<label class="btn primary big">' + I.camera + 'Foto aufnehmen<input type="file" accept="image/*" capture="environment" data-a-change="skinPhoto" style="display:none"></label>') + '<label class="btn big">' + I.photo + 'Aus Galerie<input type="file" accept="image/*" data-a-change="skinPhoto" style="display:none"></label></div>' +
       '<p class="stepSub" style="margin-top:12px">Dieses Foto wird nicht gespeichert. Für den Verlauf einer Patientin das Foto in ihrer Akte bei einer Behandlung speichern, dort antippen und „Hautanalyse“ wählen.</p></div>' +
       (done.length ? '<div class="card"><h3>Zuletzt analysiert</h3>' + done.map(function (d) {
         var p = patient(d.patientId) || {}, t = d.total || {};
         return '<div class="xRow"><button class="xMain" data-a="skinOpen" data-id="' + esc(d.entryId || "") + '" data-i="' + (+d.photoIndex || 0) + '"><b>' + esc(fullName(p)) + '</b><small>Foto vom ' + fmtIso(d.date) + ' · Rötung ' + t.red + ' · Pigment ' + t.spots + ' · Linien ' + t.lines + ' · Glanz ' + t.shine + '</small></button></div>';
       }).join("") + '</div>' : "");
   }
+  // Kamera in der App: Livebild mit Oval als Hilfe, Wechsel zwischen hinterer und vorderer Kamera, Aufnahme geht direkt in die Analyse
+  function skinCamOk() { return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia); }
+  function skinShow(src) {
+    openLightbox({ id: "skin-neu", kind: "treatment", patientId: "", date: isoDay(Date.now()), createdAt: Date.now(), areas: [], photos: [{ src: src, kind: "", caption: "Neues Foto, nicht gespeichert" }] }, 0, true);
+    skinLbToggle();
+  }
+  function skinCamClose() {
+    var c = S.cam; S.cam = null; if (!c) return;
+    try { if (c.stream) c.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { /* schon beendet */ }
+    if (c.el && c.el.remove) c.el.remove();
+  }
+  function skinCamOpen(facing) {
+    skinCamClose();
+    var el = document.createElement("div"); el.className = "skinCam";
+    el.innerHTML = '<video playsinline autoplay muted' + (facing === "user" ? ' class="mir"' : "") + '></video><div class="scOval" aria-hidden="true"></div><p class="scHint">Gesicht in das Oval, gleichmäßiges Licht, ohne Make-up</p>' +
+      '<div class="scBar"><button class="btn" data-a="skinCamClose">Abbrechen</button><button class="scShot" data-a="skinCamShot" aria-label="Foto aufnehmen"></button><button class="btn" data-a="skinCamFlip">Kamera wechseln</button></div>';
+    document.body.appendChild(el);
+    var cam = S.cam = { el: el, facing: facing, stream: null };
+    navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1440 } } }).then(function (st) {
+      if (S.cam !== cam) { st.getTracks().forEach(function (t) { t.stop(); }); return; }   // inzwischen geschlossen oder gewechselt
+      cam.stream = st; var v = el.querySelector("video"); v.srcObject = st; var pl = v.play(); if (pl && pl.catch) pl.catch(function () { /* autoplay */ });
+    }).catch(function () {
+      if (S.cam === cam) skinCamClose();
+      toast("Kein Zugriff auf die Kamera. Bitte den Zugriff erlauben oder „Aus Galerie“ benutzen.");
+    });
+  }
+  function skinCamShot() {
+    var cam = S.cam, v = cam && cam.el.querySelector("video"); if (!v || !v.videoWidth) { toast("Die Kamera ist noch nicht bereit"); return; }
+    var sc = Math.min(1, 1600 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement("canvas");
+    c.width = Math.round(v.videoWidth * sc); c.height = Math.round(v.videoHeight * sc);
+    c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+    var src = c.toDataURL("image/jpeg", 0.9); c.width = c.height = 0;
+    skinCamClose(); skinShow(src);
+  }
+  document.addEventListener("visibilitychange", function () { if (document.hidden) skinCamClose(); });
   function skinDoc(ph) { var h = srcHash(ph.src); return DB.all.find(function (d) { return d.kind === "skinanalysis" && d.srcHash === h; }); }
   function skinAiHtml(ph, st) {
     var doc = skinDoc(ph), text = st.aiText || (doc && doc.aiText) || "";
@@ -3125,7 +3161,7 @@
         if (!settings().pin) pinModal(enterPanel, true);
         else pinModal(enterPanel);
         break;
-      case "lock": S.resumePid = null; goKiosk(); break;
+      case "lock": skinCamClose(); S.resumePid = null; goKiosk(); break;
       case "toKiosk":
         // Nach dem Absenden: Praxis landet nach der PIN direkt im Profil dieser Patientin.
         S.resumePid = f ? f.pid : null; goKiosk(); break;
@@ -3263,6 +3299,10 @@
         break;
       case "faceLb": guard(function () { skinLbClose(); faceLbToggle(); }); break;
       case "skinLb": guard(skinLbToggle); break;
+      case "skinCam": if (S.mode === "panel") guard(function () { skinCamOpen("environment"); }); break;
+      case "skinCamFlip": guard(function () { skinCamOpen(S.cam && S.cam.facing === "environment" ? "user" : "environment"); }); break;
+      case "skinCamShot": guard(skinCamShot); break;
+      case "skinCamClose": skinCamClose(); break;
       case "skinOpen": var se = docById(id); if (se) guard(function () { openLightbox(se, +el.getAttribute("data-i"), true); skinLbToggle(); }); else toast("Das Foto wurde nicht gefunden"); break;
       case "skinAi": guard(skinAiRun); break;
       case "skinLayer": guard(function () { if (window.ABSkin && ABSkin.LAYERS[v]) { SX.layer = v; skinLbPaint(); } }); break;
@@ -3393,10 +3433,7 @@
     }
     if (ac === "importData" && el.files && el.files[0]) importData(el.files[0]);
     if (S.mode === "panel" && ac === "skinPhoto" && el.files && el.files[0]) {
-      fileToDataUrl(el.files[0]).then(function (u) {
-        openLightbox({ id: "skin-neu", kind: "treatment", patientId: "", date: isoDay(Date.now()), createdAt: Date.now(), areas: [], photos: [{ src: u, kind: "", caption: "Neues Foto, nicht gespeichert" }] }, 0, true);
-        skinLbToggle();
-      }).catch(function () { toast("Foto konnte nicht geladen werden"); }).then(function () { el.value = ""; });
+      fileToDataUrl(el.files[0]).then(skinShow).catch(function () { toast("Foto konnte nicht geladen werden"); }).then(function () { el.value = ""; });
     }
     if (S.mode === "panel" && ac === "importLeads" && el.files && el.files[0]) importLeads(el.files[0]);
     if (S.mode === "panel" && ac === "leadStatus") leadSetStatus(el.getAttribute("data-id"), el.value);
