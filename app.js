@@ -648,12 +648,12 @@
       '<button class="logo" data-a="nav" data-v="feed" aria-label="Startseite"><img class="hlogo" src="mono.png" alt=""><span class="word">aestheticbook</span></button>' +
       '<button class="iconbtn searchBtn" title="Patientin suchen" aria-label="Patientin suchen" data-a="nav" data-v="patients">' + I.search + '</button>' +
       '<div class="search">' + I.search + '<input id="q" placeholder="Patientin suchen" value="' + esc(S.q) + '" ' + SEARCH_ATTR + '></div>' +
-      '<div class="topnav">' + navBtn("feed", I.home, "Startseite") + navBtn("patients", I.people, "Patientinnen") + navBtn("calendar", I.cal, "Kalender") + navBtn("leads", I.megaphone, "Leads", leadsOpen()) + navBtn("stock", I.box, "Lager", ordersToSend()) + navBtn("open", I.clip, "Offene Einwilligungen", oc) + navBtn("backup", I.save, "Datensicherung") + '</div>' +
+      '<div class="topnav">' + navBtn("feed", I.home, "Startseite") + navBtn("patients", I.people, "Patientinnen") + navBtn("calendar", I.cal, "Kalender") + navBtn("leads", I.megaphone, "Leads", leadsOpen()) + navBtn("stock", I.box, "Lager", ordersToSend()) + navBtn("skin", I.sparkle, "Hautanalyse") + navBtn("open", I.clip, "Offene Einwilligungen", oc) + navBtn("backup", I.save, "Datensicherung") + '</div>' +
       '<div class="topright"><button class="iconbtn" title="Neue Patientin am Tablet" aria-label="Neue Patientin am Tablet" data-a="startPatient">' + I.plus + '</button>' +
       '<button class="iconbtn" title="Offene Einwilligungen" aria-label="Offene Einwilligungen" data-a="nav" data-v="open">' + I.bell + (oc ? '<span class="badge">' + oc + '</span>' : "") + '</button>' +
       '<button class="iconbtn" title="Sperren" aria-label="Sperren" data-a="lock">' + I.lock + '</button></div></div>';
-    var mobT = { feed: "Startseite", patients: "Patientinnen", calendar: "Kalender", leads: "Leads", stock: "Lager", open: "Offene Einwilligungen", backup: "Datensicherung" };
-    var mob = '<div class="mobileNav">' + ["feed", "patients", "calendar", "leads", "stock", "open", "backup"].map(function (v) { var ic = { feed: I.home, patients: I.people, calendar: I.cal, leads: I.megaphone, stock: I.box, open: I.clip, backup: I.save }[v]; return '<button class="' + (S.view === v || (v === "patients" && S.view === "profile") ? "active" : "") + '" data-a="nav" data-v="' + v + '" aria-label="' + mobT[v] + '">' + ic + '</button>'; }).join("") + '</div>';
+    var mobT = { feed: "Startseite", patients: "Patientinnen", calendar: "Kalender", leads: "Leads", stock: "Lager", skin: "Hautanalyse", open: "Offene Einwilligungen", backup: "Datensicherung" };
+    var mob = '<div class="mobileNav">' + ["feed", "patients", "calendar", "leads", "stock", "skin", "open", "backup"].map(function (v) { var ic = { feed: I.home, patients: I.people, calendar: I.cal, leads: I.megaphone, stock: I.box, skin: I.sparkle, open: I.clip, backup: I.save }[v]; return '<button class="' + (S.view === v || (v === "patients" && S.view === "profile") ? "active" : "") + '" data-a="nav" data-v="' + v + '" aria-label="' + mobT[v] + '">' + ic + '</button>'; }).join("") + '</div>';
     var main = "";
     if (S.view === "feed") main = feedView();
     if (S.view === "patients") main = patientsView();
@@ -661,13 +661,14 @@
     if (S.view === "open") main = openView();
     if (S.view === "backup") main = backupView();
     if (S.view === "settings") main = settingsView();
+    if (S.view === "skin") main = safeRender(skinView, function () { return '<div class="card"><p>Die Hautanalyse konnte nicht geladen werden.</p></div>'; });
     if (S.view === "stock") main = safeRender(stockView, function () { return '<div class="card"><p>Das Lager konnte nicht geladen werden.</p></div>'; });
     if (S.view === "leads") main = safeRender(leadsView, function () { return '<div class="card"><p>Die Leads konnten nicht geladen werden.</p></div>'; });
     if (S.view === "calendar") main = safeRender(calendarView, function () { return '<div class="card"><p>Der Kalender konnte nicht geladen werden.</p></div>'; });
     var rec = recentPatients();
     var left = '<div class="leftcol">' +
       '<div class="navitem" style="cursor:default"><span class="avatar" style="width:36px;height:36px">' + esc(practitionerInitials()) + '</span><span class="nt">' + esc(settings().practitioner) + '</span></div>' +
-      side("feed", I.home, "Startseite", "c1") + side("patients", I.people, "Patientinnen", "c2") + side("calendar", I.cal, "Kalender", "c7", safeRender(todayApCount, function () { return 0; }), true) + side("leads", I.megaphone, "Leads", "c2", leadsOpen()) + side("stock", I.box, "Lager", "c5", ordersToSend()) + side("open", I.clip, "Offene Einwilligungen", "c3", oc) +
+      side("feed", I.home, "Startseite", "c1") + side("patients", I.people, "Patientinnen", "c2") + side("calendar", I.cal, "Kalender", "c7", safeRender(todayApCount, function () { return 0; }), true) + side("leads", I.megaphone, "Leads", "c2", leadsOpen()) + side("stock", I.box, "Lager", "c5", ordersToSend()) + side("skin", I.sparkle, "Hautanalyse", "c4") + side("open", I.clip, "Offene Einwilligungen", "c3", oc) +
       '<button class="navitem" data-a="startPatient"><span class="ni c4">' + I.tablet + '</span><span class="nt">Fragebogen am Tablet</span></button>' +
       side("backup", I.save, "Datensicherung", "c5") + side("settings", I.gear, "Einstellungen", "c6") +
       (rec.length ? '<div class="sectiontitle">Zuletzt angesehen</div>' + rec.map(function (p) { return '<button class="navitem" data-a="profile" data-id="' + p.id + '">' + avatarHtml(p, "") + '<span class="nt">' + esc(fullName(p)) + '</span></button>'; }).join("") : "") +
@@ -1607,6 +1608,18 @@
     skinDraw();
   }
   // Beschreibung in Worten durch Claude: nur auf Knopfdruck, Text wird am Analyse-Datensatz gespeichert
+  // Eigener Menüpunkt: neues Foto sofort analysieren (ohne Akte, wird nicht gespeichert) und die zuletzt analysierten Fotos aus den Akten
+  function skinView() {
+    if (!skinApi()) return emptyState(I.sparkle, "Hautanalyse", "Die Hautanalyse wird auf diesem Gerät nicht unterstützt oder das Analysemodul ist noch nicht geladen. Bitte die App einmal mit Internetverbindung öffnen.");
+    var done = kind("skinanalysis").sort(function (a, b) { return b.createdAt - a.createdAt; }).slice(0, 12);
+    return '<div class="card"><h3>Hautanalyse</h3><p class="stepSub">Foto des Gesichts von vorn, bei gleichmäßigem Licht und ohne Make-up. Die Auswertung läuft auf diesem Gerät und zeigt Rötung, Pigment, Linien und Glanz nach Zonen. Kosmetische Bildauswertung, keine Diagnose.</p>' +
+      '<div class="xActs"><label class="btn primary big">' + I.camera + 'Foto aufnehmen<input type="file" accept="image/*" capture="user" data-a-change="skinPhoto" style="display:none"></label><label class="btn big">' + I.photo + 'Aus Galerie<input type="file" accept="image/*" data-a-change="skinPhoto" style="display:none"></label></div>' +
+      '<p class="stepSub" style="margin-top:12px">Dieses Foto wird nicht gespeichert. Für den Verlauf einer Patientin das Foto in ihrer Akte bei einer Behandlung speichern, dort antippen und „Hautanalyse“ wählen.</p></div>' +
+      (done.length ? '<div class="card"><h3>Zuletzt analysiert</h3>' + done.map(function (d) {
+        var p = patient(d.patientId) || {}, t = d.total || {};
+        return '<div class="xRow"><button class="xMain" data-a="skinOpen" data-id="' + esc(d.entryId || "") + '" data-i="' + (+d.photoIndex || 0) + '"><b>' + esc(fullName(p)) + '</b><small>Foto vom ' + fmtIso(d.date) + ' · Rötung ' + t.red + ' · Pigment ' + t.spots + ' · Linien ' + t.lines + ' · Glanz ' + t.shine + '</small></button></div>';
+      }).join("") + '</div>' : "");
+  }
   function skinDoc(ph) { var h = srcHash(ph.src); return DB.all.find(function (d) { return d.kind === "skinanalysis" && d.srcHash === h; }); }
   function skinAiHtml(ph, st) {
     var doc = skinDoc(ph), text = st.aiText || (doc && doc.aiText) || "";
@@ -3250,6 +3263,7 @@
         break;
       case "faceLb": guard(function () { skinLbClose(); faceLbToggle(); }); break;
       case "skinLb": guard(skinLbToggle); break;
+      case "skinOpen": var se = docById(id); if (se) guard(function () { openLightbox(se, +el.getAttribute("data-i"), true); skinLbToggle(); }); else toast("Das Foto wurde nicht gefunden"); break;
       case "skinAi": guard(skinAiRun); break;
       case "skinLayer": guard(function () { if (window.ABSkin && ABSkin.LAYERS[v]) { SX.layer = v; skinLbPaint(); } }); break;
       case "faceLbRetry":
@@ -3378,6 +3392,12 @@
         .catch(function (er) { toast("Foto konnte nicht gespeichert werden. " + errMsg(er)); });
     }
     if (ac === "importData" && el.files && el.files[0]) importData(el.files[0]);
+    if (S.mode === "panel" && ac === "skinPhoto" && el.files && el.files[0]) {
+      fileToDataUrl(el.files[0]).then(function (u) {
+        openLightbox({ id: "skin-neu", kind: "treatment", patientId: "", date: isoDay(Date.now()), createdAt: Date.now(), areas: [], photos: [{ src: u, kind: "", caption: "Neues Foto, nicht gespeichert" }] }, 0, true);
+        skinLbToggle();
+      }).catch(function () { toast("Foto konnte nicht geladen werden"); }).then(function () { el.value = ""; });
+    }
     if (S.mode === "panel" && ac === "importLeads" && el.files && el.files[0]) importLeads(el.files[0]);
     if (S.mode === "panel" && ac === "leadStatus") leadSetStatus(el.getAttribute("data-id"), el.value);
   });
