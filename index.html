@@ -898,6 +898,32 @@ body::after{width:640px;height:640px;right:-250px;bottom:-290px;border-radius:50
 .mobileNav{background:rgba(255,255,255,.8);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
 .sectiontitle{color:#5f4a53}
 @media print{body::before,body::after{display:none}html{background:#fff}}
+/* Dotyk (telefon, tablet): bez ciągłego ruchu i bez rozmycia tła pod spodem, bo to one zacinają przewijanie na słabszych urządzeniach. Wygląd zostaje, szkło jest po prostu mniej przezroczyste. */
+@media (hover:none),(pointer:coarse){
+  .orb i{animation:none}
+  .orb{transition:none}
+  .orb.o4,.orb.o5,.orb.o6{display:none}
+  .orb i,body::after{box-shadow:none}
+  .kioskHome .khero{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(255,255,255,.84)}
+  .topbar{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(255,255,255,.96)}
+  .mobileNav{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(255,255,255,.97)}
+  .kioskFoot{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(255,255,255,.96)}
+  .modalBg{-webkit-backdrop-filter:none;backdrop-filter:none}
+  .kioskHome:not(.seen) .khero,.kioskHome:not(.seen) .kdeep{animation:none}
+}
+/* Telefon: ekran powitalny mieści się bez przewijania także na niskich ekranach */
+@media (max-width:600px){
+  .kioskHome .khero{margin:12px 12px 64px;padding:20px 16px 18px}
+  .kioskHome .klogo{width:200px}
+  .kioskHome .khero h1{font-size:30px;margin:8px 0}
+  .kioskHome .klead{font-size:16px;margin-bottom:14px}
+  .kioskHome .langPick{margin-bottom:14px}
+  .kioskHome .langPick button{padding:8px 14px;font-size:14px}
+  .kioskHome .kstart{min-height:54px;font-size:18px}
+  .kioskHome .ktrust{margin-top:16px;gap:6px 14px;font-size:13px}
+  .kioskHome .kfoot{padding:10px 14px calc(10px + env(safe-area-inset-bottom));font-size:12px}
+  body::after{width:380px;height:380px;right:-170px;bottom:-190px}
+}
 </style>
 <link rel="stylesheet" href="brand.css">
 </head>
