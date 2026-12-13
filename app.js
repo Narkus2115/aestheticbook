@@ -648,7 +648,7 @@
       '<button class="logo" data-a="nav" data-v="feed" aria-label="Startseite"><img class="hlogo" src="mono.png" alt=""><span class="word">aestheticbook</span></button>' +
       '<button class="iconbtn searchBtn" title="Patientin suchen" aria-label="Patientin suchen" data-a="nav" data-v="patients">' + I.search + '</button>' +
       '<div class="search">' + I.search + '<input id="q" placeholder="Patientin suchen" value="' + esc(S.q) + '" ' + SEARCH_ATTR + '></div>' +
-      '<div class="topnav">' + navBtn("feed", I.home, "Startseite") + navBtn("patients", I.people, "Patientinnen") + navBtn("calendar", I.cal, "Kalender") + navBtn("leads", I.megaphone, "Leads", leadsNew()) + navBtn("stock", I.box, "Lager", ordersToSend()) + navBtn("open", I.clip, "Offene Einwilligungen", oc) + navBtn("backup", I.save, "Datensicherung") + '</div>' +
+      '<div class="topnav">' + navBtn("feed", I.home, "Startseite") + navBtn("patients", I.people, "Patientinnen") + navBtn("calendar", I.cal, "Kalender") + navBtn("leads", I.megaphone, "Leads", leadsOpen()) + navBtn("stock", I.box, "Lager", ordersToSend()) + navBtn("open", I.clip, "Offene Einwilligungen", oc) + navBtn("backup", I.save, "Datensicherung") + '</div>' +
       '<div class="topright"><button class="iconbtn" title="Neue Patientin am Tablet" aria-label="Neue Patientin am Tablet" data-a="startPatient">' + I.plus + '</button>' +
       '<button class="iconbtn" title="Offene Einwilligungen" aria-label="Offene Einwilligungen" data-a="nav" data-v="open">' + I.bell + (oc ? '<span class="badge">' + oc + '</span>' : "") + '</button>' +
       '<button class="iconbtn" title="Sperren" aria-label="Sperren" data-a="lock">' + I.lock + '</button></div></div>';
@@ -667,7 +667,7 @@
     var rec = recentPatients();
     var left = '<div class="leftcol">' +
       '<div class="navitem" style="cursor:default"><span class="avatar" style="width:36px;height:36px">' + esc(practitionerInitials()) + '</span><span class="nt">' + esc(settings().practitioner) + '</span></div>' +
-      side("feed", I.home, "Startseite", "c1") + side("patients", I.people, "Patientinnen", "c2") + side("calendar", I.cal, "Kalender", "c7", safeRender(todayApCount, function () { return 0; }), true) + side("leads", I.megaphone, "Leads", "c2", leadsNew()) + side("stock", I.box, "Lager", "c5", ordersToSend()) + side("open", I.clip, "Offene Einwilligungen", "c3", oc) +
+      side("feed", I.home, "Startseite", "c1") + side("patients", I.people, "Patientinnen", "c2") + side("calendar", I.cal, "Kalender", "c7", safeRender(todayApCount, function () { return 0; }), true) + side("leads", I.megaphone, "Leads", "c2", leadsOpen()) + side("stock", I.box, "Lager", "c5", ordersToSend()) + side("open", I.clip, "Offene Einwilligungen", "c3", oc) +
       '<button class="navitem" data-a="startPatient"><span class="ni c4">' + I.tablet + '</span><span class="nt">Fragebogen am Tablet</span></button>' +
       side("backup", I.save, "Datensicherung", "c5") + side("settings", I.gear, "Einstellungen", "c6") +
       (rec.length ? '<div class="sectiontitle">Zuletzt angesehen</div>' + rec.map(function (p) { return '<button class="navitem" data-a="profile" data-id="' + p.id + '">' + avatarHtml(p, "") + '<span class="nt">' + esc(fullName(p)) + '</span></button>'; }).join("") : "") +
@@ -1553,7 +1553,12 @@
       (skinApi() ? '<button class="btn lbBtn" data-a="skinLb" aria-pressed="false">' + I.sparkle + 'Hautanalyse</button>' : "");
   }
   // ---------- Hautanalyse (skin.js): eigene Seitenleiste im Großbild, Ergebnis als Datensatz kind "skinanalysis" für den Verlauf
-  var SX = { mem: {}, layer: "red" };
+  var SX = { mem: {}, layer: "red", srv: false };
+  // Läuft die App auf dem Server der Praxis, antwortet api/ping; dann braucht das Gerät keinen eigenen Claude-Schlüssel.
+  function srvPing() {
+    try { fetch("api/ping", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { SX.srv = !!(j && j.ok); SX.srvClaude = !!(j && j.claude); if (SX.srv) leadsPull(); }, function () { /* kein Server */ }); } catch (e) { /* kein Server */ }
+  }
+  srvPing();
   function skinApi() { var K = window.ABSkin; return K && typeof K.analyze === "function" && faceApi() ? K : null; }
   function skinLbClose() {
     var lb = S.lbEl; if (!lb || !lb.classList.contains("lbSkin")) return;
@@ -1608,11 +1613,11 @@
     var h = '<h4 class="skH">Beschreibung</h4>';
     if (text) return h + '<p class="skAi">' + esc(text).replace(/\n+/g, "</p><p class=\"skAi\">") + '</p><p class="fcDisc">Erstellt von Claude aus diesem Foto und den Messwerten. Keine Diagnose.</p>';
     if (st.aiRun) return h + faceBusyHtml("Claude beschreibt das Hautbild …", null);
-    if (!settings().aiKey) return h + '<p class="fcDisc">Für eine Beschreibung in Worten in den Einstellungen einen Claude-API-Schlüssel hinterlegen.</p>';
+    if (!settings().aiKey && !SX.srvClaude) return h + '<p class="fcDisc">Für eine Beschreibung in Worten in den Einstellungen einen Claude-API-Schlüssel hinterlegen.</p>';
     return h + (st.aiErr ? '<div class="fErr">' + esc(st.aiErr) + '</div>' : "") + '<button class="btn primary" data-a="skinAi">' + I.sparkle + 'Mit Claude beschreiben</button><p class="fcDisc">Dafür wird der Gesichtsausschnitt dieses Fotos an Anthropic gesendet.</p>';
   }
   function skinAiRun() {
-    var lb = S.lbEl, ph = S.lbPhoto, K = skinApi(), key = settings().aiKey; if (!lb || !ph || !K || !key) return;
+    var lb = S.lbEl, ph = S.lbPhoto, K = skinApi(), key = settings().aiKey || ""; if (!lb || !ph || !K || (!key && !SX.srvClaude)) return;
     var st = SX.mem[srcHash(ph.src)]; if (!st || !st.ok || st.aiRun) return;
     st.aiRun = true; st.aiErr = ""; skinLbPaint();
     K.describe(ph.src, st, key).then(function (r) {
@@ -1759,13 +1764,17 @@
   }
   function settingsView() {
     var s = settings();
+    after(leadCfgPaint);
     return '<div class="card"><h3>Einstellungen</h3>' +
       '<label class="f" for="setName">Name der Behandlerin (Standard)</label><input class="i" id="setName" value="' + esc(s.practitioner) + '">' +
       '<label class="f" for="setPin">PIN für den Praxisbereich (4 Ziffern)</label><input class="i" id="setPin" inputmode="numeric" maxlength="4" placeholder="neue PIN" value="" autocomplete="off">' +
       calSettingsHtml() +
       '<label class="f" for="setAi">Claude-API-Schlüssel für die Beschreibung der Hautanalyse</label><input class="i" id="setAi" type="password" placeholder="' + (s.aiKey ? "gespeichert, zum Ändern neu eingeben" : "sk-ant-…") + '" value="" autocomplete="off">' +
       '<p class="stepSub">Der Schlüssel bleibt auf diesem Gerät und ist nicht Teil der Datensicherung.</p>' +
+      '<label class="f" for="setLeadTpl">Vorlage für die erste Nachricht an Leads (WhatsApp, SMS, E-Mail)</label><textarea class="i" id="setLeadTpl">' + esc(s.leadTpl || LEAD_TPL) + '</textarea>' +
+      '<p class="stepSub">Platzhalter: {vorname}, {name}, {interesse}, {praxis}, {behandlerin}</p>' +
       '<p><button class="btn primary" data-a="saveSettings">Speichern</button></p>' +
+      (SX.srv ? '<h3 style="margin-top:24px">Lead-Anschluss</h3><p class="stepSub">Neue Anfragen aus Anzeigen kommen über den Server der Praxis und erscheinen hier von selbst. Die Adressen unten werden in der Meta-App bzw. in Zapier oder Make eingetragen.</p><div id="leadCfg">wird geladen …</div>' : "") +
       '<h3 style="margin-top:24px">Demo</h3><p class="stepSub">Für Vorführungen: zwei Beispiel-Patientinnen mit Behandlungen, Fotos und Terminen anlegen.</p><button class="btn" data-a="demo">Beispieldaten anlegen</button>' +
       '<h3 style="margin-top:24px;color:var(--red)">Beispieldaten löschen</h3><p class="stepSub">Löscht nur die Beispiel-Patientinnen mit allen Einträgen. Echte Patientinnen bleiben erhalten (Aufbewahrung 10 Jahre).</p><button class="btn danger" data-a="wipe">Beispieldaten löschen</button></div>';
   }
@@ -2920,7 +2929,65 @@
   var LEAD_ST = ["neu", "nicht_erreicht", "kontaktiert", "termin", "zu_teuer", "kein_interesse", "bot"];
   var LEAD_LBL = { neu: "Neu", nicht_erreicht: "Nicht erreicht", kontaktiert: "Kontaktiert", termin: "Termin vereinbart", zu_teuer: "Interessiert, zu teuer", kein_interesse: "Kein Interesse", bot: "Bot oder Fehlkontakt" };
   var LEAD_CLS = { neu: "red", termin: "green" };
+  var LEAD_TPL = "Hallo {vorname}, hier ist {behandlerin} von {praxis}. Sie haben sich für {interesse} interessiert. Wann passt es Ihnen für ein kurzes Gespräch?";
   function leadsNew() { return kind("lead").filter(function (l) { return l.status === "neu"; }).length; }
+  // Wiedervorlage: fällig, wenn das Datum erreicht ist und der Lead noch offen ist (kein Termin, keine Absage)
+  function leadDue(l) { return !!l.followUp && l.followUp <= isoDay(Date.now()) && ["termin", "kein_interesse", "bot"].indexOf(l.status) < 0; }
+  function leadsOpen() { return kind("lead").filter(function (l) { return l.status === "neu" || leadDue(l); }).length; }
+  // Nummer für wa.me: nur Ziffern mit Ländervorwahl; deutsche Nummern mit 0 am Anfang bekommen 49
+  function waNum(phone) {
+    var d = String(phone || "").replace(/[^\d+]/g, "");
+    if (d.charAt(0) === "+") return d.slice(1).replace(/\D/g, "");
+    if (d.slice(0, 2) === "00") return d.slice(2);
+    return d.charAt(0) === "0" ? "49" + d.slice(1) : d;
+  }
+  console.assert(waNum("0151 555-01 02") === "491515550102" && waNum("+48 600 100 200") === "48600100200" && waNum("0049 30 123") === "4930123", "waNum");
+  function leadMsg(l) {
+    var first = String(l.name || "").trim().split(/\s+/)[0] || "";
+    return (settings().leadTpl || LEAD_TPL).replace(/\{vorname\}/g, first).replace(/\{name\}/g, l.name || "").replace(/\{interesse\}/g, l.interest || "eine Behandlung")
+      .replace(/\{praxis\}/g, C.practice.name).replace(/\{behandlerin\}/g, settings().practitioner.split(/\s+/)[0]);
+  }
+  function leadContact(id, how) {
+    var l = docById(id); if (!l || l.kind !== "lead") return;
+    var msg = leadMsg(l), url = how === "wa" ? "https://wa.me/" + waNum(l.phone) + "?text=" + encodeURIComponent(msg)
+      : how === "sms" ? "sms:" + String(l.phone).replace(/[^\d+]/g, "") + "&body=" + encodeURIComponent(msg)
+      : "mailto:" + encodeURIComponent(l.email) + "?subject=" + encodeURIComponent("Ihre Anfrage bei " + C.practice.name) + "&body=" + encodeURIComponent(msg);
+    var label = { wa: "WhatsApp", sms: "SMS", mail: "E-Mail" }[how];
+    leadPut(Object.assign({}, l, { status: l.status === "neu" ? "kontaktiert" : l.status }), label + " mit Vorlage geöffnet").then(function () {
+      S._keepScroll = true; render();
+      if (how === "wa") window.open(url, "_blank"); else window.location.href = url;
+    });
+  }
+  // Leads, die der Server der Praxis angenommen hat (Meta-Webhook, Zapier, Formular), abholen. Doppelte erkennt metaId.
+  function leadsPull() {
+    if (!SX.srv || !DB.ready || document.hidden) return;   // erst nach dem Laden der Daten, sonst würden vorhandene Leads doppelt angelegt
+    fetch("api/leads", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j || !Array.isArray(j.leads)) return;
+      var have = {}; kind("lead").forEach(function (l) { if (l.metaId) have[l.metaId] = 1; });
+      var add = j.leads.filter(function (x) { return x && x.id && !have[x.id]; }); if (!add.length) return;
+      return Promise.all(add.map(function (x, i) {
+        return DB.put({ id: uid() + i, kind: "lead", status: "neu", source: x.source || "Meta", metaId: x.id, createdAt: x.ts || Date.now(), name: x.name || "", phone: x.phone || "", email: x.email || "",
+          ad: x.ad || "", campaign: x.campaign || "", form: x.form || "", interest: x.interest || "", note: x.note || "", extra: x.extra || null, history: [{ at: Date.now(), text: "Lead eingegangen (" + (x.source || "Meta") + ")" }] });
+      })).then(function () {
+        if (S.mode !== "panel") return;
+        if (!$("#modal").innerHTML && (S.view === "leads" || S.view === "feed")) { S._keepScroll = true; render(); }
+        var f = add[0]; toastAct(add.length === 1 ? "Neuer Lead: " + (f.name || f.phone || f.email) + (f.ad ? " · " + f.ad : "") : add.length + " neue Leads", "Ansehen", 'data-a="nav" data-v="leads"');
+      });
+    }).catch(function () { /* nächster Versuch in 30 s */ });
+  }
+  setInterval(leadsPull, 30000);
+  document.addEventListener("visibilitychange", function () { if (document.hidden) return; if (SX.srv) leadsPull(); else srvPing(); });
+  function leadCfgPaint() {
+    var box = $("#leadCfg"); if (!box || !SX.srv) return;
+    fetch("api/config", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (c) {
+      if (!$("#leadCfg")) return;
+      var o = location.origin;
+      $("#leadCfg").innerHTML = '<dl class="meta"><dt>Meta-Webhook (Callback-URL)</dt><dd class="sel">' + esc(o + c.hook_meta) + '</dd><dt>Meta Verify-Token</dt><dd class="sel">' + esc(c.verify_token) + '</dd>' +
+        '<dt>Eingang für Zapier, Make, Formular</dt><dd class="sel">' + esc(o + c.hook_in) + '</dd><dt>Meta App-Secret</dt><dd>' + (c.has_secret ? "hinterlegt" : "<b>fehlt</b>") + '</dd><dt>Meta Seiten-Token</dt><dd>' + (c.has_token ? "hinterlegt" : "<b>fehlt</b>") + '</dd></dl>' +
+        '<div class="row"><div><label class="f" for="mSecret">Meta App-Secret</label><input class="i" id="mSecret" type="password" autocomplete="off" placeholder="' + (c.has_secret ? "zum Ändern neu eingeben" : "") + '"></div><div><label class="f" for="mToken">Meta Seiten-Token</label><input class="i" id="mToken" type="password" autocomplete="off" placeholder="' + (c.has_token ? "zum Ändern neu eingeben" : "") + '"></div></div>' +
+        '<p><button class="btn" data-a="leadCfgSave">Meta-Zugang speichern</button></p>';
+    }).catch(function () { var b = $("#leadCfg"); if (b) b.textContent = "Der Server antwortet nicht."; });
+  }
   function leadPut(l, text) { l = Object.assign({}, l, { updatedAt: Date.now(), history: (l.history || []).concat([{ at: Date.now(), text: text }]) }); return DB.put(l); }
   function csvCells(line, sep) {
     var out = [], cur = "", q = false;
@@ -2967,10 +3034,10 @@
   }
   function leadsView() {
     var all = kind("lead").sort(function (a, b) { return b.createdAt - a.createdAt; }), f = S.leadF || "";
-    var list = f ? all.filter(function (l) { return l.status === f; }) : all;
+    var due = all.filter(leadDue), list = f === "due" ? due : f ? all.filter(function (l) { return l.status === f; }) : all;
     var head = '<div class="card"><div class="xHead"><h3>Leads</h3><span class="xActs"><button class="btn primary" data-a="leadEdit">' + I.plus + 'Lead</button><label class="btn">Meta-Export<input type="file" accept=".csv,.tsv,.txt,text/csv" data-a-change="importLeads" style="display:none"></label><button class="btn" data-a="leadTest">Test-Lead</button></span></div>' +
       '<p class="stepSub">Anfragen aus Anzeigen: anrufen, Ergebnis festhalten, Termin direkt in den Kalender eintragen.</p>' +
-      '<div class="chips"><button class="chip' + (!f ? " sel" : "") + '" data-a="leadF" data-v="">Alle ' + all.length + '</button>' + LEAD_ST.map(function (st) {
+      '<div class="chips"><button class="chip' + (!f ? " sel" : "") + '" data-a="leadF" data-v="">Alle ' + all.length + '</button>' + (due.length ? '<button class="chip' + (f === "due" ? " sel" : "") + '" data-a="leadF" data-v="due">Heute fällig ' + due.length + '</button>' : "") + LEAD_ST.map(function (st) {
         var n = all.filter(function (l) { return l.status === st; }).length;
         return n || st === "neu" ? '<button class="chip' + (f === st ? " sel" : "") + '" data-a="leadF" data-v="' + st + '">' + LEAD_LBL[st] + ' ' + n + '</button>' : "";
       }).join("") + '</div></div>';
@@ -2979,11 +3046,15 @@
       var ap = l.apId ? docById(l.apId) : null, tel = String(l.phone || "").replace(/[^\d+]/g, "");
       return '<div class="card xLead"><div class="xHead"><span class="xMain"><b>' + esc(l.name || "Ohne Namen") + '</b><small>' + esc(whenTxt(l.createdAt)) + (l.ad ? " · Anzeige: " + esc(l.ad) : "") + (l.campaign ? " · " + esc(l.campaign) : "") + '</small></span><span class="chip ' + (LEAD_CLS[l.status] || "") + '">' + esc(LEAD_LBL[l.status] || l.status) + '</span></div>' +
         (l.interest ? '<p class="xInt">Interesse: <b>' + esc(l.interest) + '</b></p>' : "") + (l.note ? '<p class="xInt">' + esc(l.note) + '</p>' : "") +
+        (l.extra ? '<p class="xInt">' + Object.keys(l.extra).map(function (k) { return esc(k) + ": <b>" + esc(l.extra[k]) + "</b>"; }).join(" · ") + '</p>' : "") +
+        (l.followUp ? '<p class="xInt">Wiedervorlage: <span class="chip' + (leadDue(l) ? " red" : "") + '">' + esc(dateShort(l.followUp)) + '</span></p>' : "") +
         (ap ? '<p class="xInt">Termin: <a href="#" data-a="apOpen" data-id="' + ap.id + '">' + esc(apWhen(ap)) + (ap.treatment ? ", " + esc(ap.treatment) : "") + '</a></p>' : "") +
         '<div class="xActs">' + (tel ? '<a class="btn primary" href="tel:' + esc(tel) + '">' + I.phone + esc(l.phone) + '</a>' : "") +
+        (tel ? '<button class="btn" data-a="leadContact" data-v="wa" data-id="' + l.id + '">WhatsApp</button><button class="btn" data-a="leadContact" data-v="sms" data-id="' + l.id + '">SMS</button>' : "") +
+        (l.email ? '<button class="btn" data-a="leadContact" data-v="mail" data-id="' + l.id + '">E-Mail</button>' : "") +
         '<button class="btn" data-a="leadAp" data-id="' + l.id + '">' + I.cal + 'Termin eintragen</button>' +
         '<select class="i xSel" data-a-change="leadStatus" data-id="' + l.id + '" aria-label="Ergebnis">' + LEAD_ST.map(function (st) { return '<option value="' + st + '"' + (st === l.status ? " selected" : "") + '>' + LEAD_LBL[st] + '</option>'; }).join("") + '</select>' +
-        '<button class="btn" data-a="leadEdit" data-id="' + l.id + '">Notiz</button></div></div>';
+        '<button class="btn" data-a="leadEdit" data-id="' + l.id + '">Notiz und Wiedervorlage</button></div></div>';
     }).join("") + (list.length ? "" : '<div class="card"><p class="stepSub">Keine Leads mit diesem Status.</p></div>') + leadAdStats(all);
   }
   function leadModal(id) {
@@ -2991,6 +3062,8 @@
     modal(mHead(l.id ? "Lead: " + esc(l.name || "") : "Neuer Lead") + '<div class="modalBody">' +
       '<div class="row"><div><label class="f req" for="ldName">Name</label><input class="i" id="ldName" value="' + esc(l.name || "") + '" autocomplete="off"></div><div><label class="f" for="ldPhone">Telefon</label><input class="i" id="ldPhone" type="tel" value="' + esc(l.phone || "") + '" autocomplete="off"></div></div>' +
       '<div class="row"><div><label class="f" for="ldAd">Anzeige oder Quelle</label><input class="i" id="ldAd" value="' + esc(l.ad || "") + '" autocomplete="off"></div><div><label class="f" for="ldInt">Interesse</label><input class="i" id="ldInt" value="' + esc(l.interest || "") + '" list="ldTr" autocomplete="off"><datalist id="ldTr">' + apTreatments().map(function (t) { return '<option value="' + esc(t) + '">'; }).join("") + '</datalist></div></div>' +
+      '<div class="row"><div><label class="f" for="ldMail">E-Mail</label><input class="i" id="ldMail" type="email" value="' + esc(l.email || "") + '" autocomplete="off" autocapitalize="off"></div><div><label class="f" for="ldFu">Wiedervorlage am</label><input class="i" id="ldFu" type="date" value="' + esc(l.followUp || "") + '"></div></div>' +
+      '<div class="chips">' + [["Morgen", 1], ["In 3 Tagen", 3], ["In 1 Woche", 7], ["Keine", 0]].map(function (x) { return '<button class="chip" data-a="leadFu" data-v="' + x[1] + '">' + x[0] + '</button>'; }).join("") + '</div>' +
       '<label class="f" for="ldNote">Notiz zum Gespräch</label><textarea class="i" id="ldNote">' + esc(l.note || "") + '</textarea>' +
       (l.history && l.history.length ? '<div class="sectiontitle">Verlauf</div>' + l.history.slice().reverse().map(function (h) { return '<p class="stepSub" style="margin:2px 0">' + fmtDT(h.at) + ": " + esc(h.text) + '</p>'; }).join("") : "") +
       '<div class="err" id="ldErr"></div></div><div class="modalFoot"><button class="btn" data-a="closeModal">Abbrechen</button><button class="btn primary" data-a="leadSave" data-id="' + (l.id || "") + '">Speichern</button></div>');
@@ -2998,7 +3071,7 @@
   function leadSave(id) {
     var old = id ? docById(id) : null, name = fieldVal("#ldName").replace(/\s+/g, " ").trim();
     if (!name) { $("#ldErr").textContent = "Bitte den Namen eingeben."; return; }
-    var l = Object.assign({ id: uid(), kind: "lead", createdAt: Date.now(), status: "neu", source: "manuell" }, old || {}, { name: name, phone: fieldVal("#ldPhone").trim(), ad: fieldVal("#ldAd").trim(), interest: fieldVal("#ldInt").trim(), note: fieldVal("#ldNote").trim().slice(0, 2000) });
+    var l = Object.assign({ id: uid(), kind: "lead", createdAt: Date.now(), status: "neu", source: "manuell" }, old || {}, { name: name, phone: fieldVal("#ldPhone").trim(), ad: fieldVal("#ldAd").trim(), interest: fieldVal("#ldInt").trim(), note: fieldVal("#ldNote").trim().slice(0, 2000), email: fieldVal("#ldMail").trim(), followUp: fieldVal("#ldFu").slice(0, 10) });
     leadPut(l, old ? "Angaben geändert" : "Lead angelegt").then(function () { closeModal(); render(); toast("Gespeichert"); }).catch(function (er) { $("#ldErr").textContent = "Speichern fehlgeschlagen. " + errMsg(er); });
   }
   function leadSetStatus(id, st) {
@@ -3231,6 +3304,14 @@
       case "leadEdit": guard(function () { leadModal(id); }); break;
       case "leadSave": guard(function () { leadSave(id); }); break;
       case "leadTest": guard(leadTest); break;
+      case "leadContact": guard(function () { leadContact(id, v); }); break;
+      case "leadFu": var fu = $("#ldFu"); if (fu) fu.value = +v ? isoAddDays(isoDay(Date.now()), +v) : ""; break;
+      case "leadCfgSave":
+        var cs = { meta_app_secret: fieldVal("#mSecret").trim(), meta_page_token: fieldVal("#mToken").trim() };
+        if (!cs.meta_app_secret && !cs.meta_page_token) { toast("Bitte App-Secret oder Seiten-Token eingeben"); break; }
+        fetch("api/config", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(cs) }).then(function (r) { if (!r.ok) throw new Error(r.status); toast("Meta-Zugang gespeichert"); leadCfgPaint(); })
+          .catch(function () { toast("Speichern auf dem Server fehlgeschlagen"); });
+        break;
       case "leadAp": var la = docById(id); if (la) guard(function () { apModal({ gName: la.name, gPhone: la.phone, treatment: la.interest, leadId: la.id }); }); break;
       case "exportData": exportData(); break;
       case "saveSettings":
@@ -3241,6 +3322,7 @@
         s.practitioner = $("#setName").value.trim() || s.practitioner;
         if (np) s.pin = np;
         var ak = fieldVal("#setAi").trim(); if (ak) s.aiKey = ak;
+        s.leadTpl = fieldVal("#setLeadTpl").trim();
         DB.put(s).then(function () { toast("Gespeichert"); render(); }).catch(function (er) { toast("Speichern fehlgeschlagen. Bitte App schließen und neu öffnen. " + errMsg(er)); });
         break;
       case "demo":
@@ -3475,6 +3557,7 @@
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () { /* ignore */ });
     loadDraft();
     render();
+    DB.ready = true; leadsPull();
   }).catch(function (er) {
     $("#app").innerHTML = '<div class="card" style="margin:20px">Speicher nicht verfügbar: ' + esc(er && er.message) + '. Bitte nicht im privaten Modus öffnen.</div>';
   });

@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#7a4b5c">
 <title>Aestheticbook</title>
-<link rel="manifest" href="manifest.webmanifest">
+<link crossorigin="use-credentials" rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
 <style>
@@ -834,6 +834,7 @@ body.handover .cTypeSeg{display:none}
 .row4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
 @media (max-width:600px){.row4{grid-template-columns:1fr 1fr}}
 /* Lager und Leads */
+.meta dd.sel{-webkit-user-select:all;user-select:all;word-break:break-all;font-family:ui-monospace,Menlo,monospace;font-size:13px}
 .xHead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .xActs{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .xRow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}
@@ -872,6 +873,31 @@ body.handover .cTypeSeg{display:none}
 .kioskHome:not(.seen) .kdeep{animation:abFade 1.4s both}
 @media (max-width:600px){.orb.o1{width:300px;height:300px;left:-120px;top:-110px}.orb.o2{width:130px;height:130px;right:4%;top:6%}.orb.o3{width:380px;height:380px;right:-170px;bottom:-190px}.kioskHome .khero{padding:28px 20px 24px;border-radius:26px;margin-bottom:76px}}
 @media (prefers-reduced-motion:reduce){.orb i,.kioskHome .khero,.kioskHome .kdeep{animation:none!important}.orb{transition:none}}
+/* Oprawa całej aplikacji w stylu ekranu startowego: tło z głębią (stałe, bez ruchu), karty jak mleczne szkło, przyciski bordo z połyskiem.
+   Rozmycie tła (backdrop-filter) tylko na pasku i stopkach; karty są półprzezroczyste bez rozmycia, żeby stary iPad przewijał płynnie. */
+:root{--radius:16px;--shadow:0 10px 30px rgba(60,28,42,.10),0 2px 6px rgba(60,28,42,.06)}
+html{background:#ead6dd}
+body{background:none;position:relative;z-index:0}
+body::before,body::after{content:"";position:fixed;z-index:-1;pointer-events:none}
+body::before{top:0;right:0;bottom:0;left:0;background:radial-gradient(120% 90% at 100% 100%,rgba(94,54,70,.34),transparent 60%),radial-gradient(90% 70% at 0% 0%,#fffafa,transparent 65%),linear-gradient(155deg,#f8eef1,#ead6dd 55%,#d6b5c1)}
+body::after{width:640px;height:640px;right:-250px;bottom:-290px;border-radius:50%;background:radial-gradient(circle at 30% 26%,rgba(255,255,255,.9) 0,rgba(255,255,255,.3) 14%,transparent 32%),radial-gradient(circle at 68% 76%,rgba(184,148,90,.3),transparent 45%),radial-gradient(circle at 50% 50%,rgba(246,226,232,.7),rgba(196,150,166,.5) 62%,rgba(122,75,92,.55) 100%);box-shadow:inset -18px -24px 48px rgba(94,54,70,.25),inset 10px 12px 30px rgba(255,255,255,.45),0 40px 80px rgba(70,36,50,.18)}
+.kiosk{background:none}
+.topbar{background:rgba(255,255,255,.74);-webkit-backdrop-filter:blur(22px) saturate(1.3);backdrop-filter:blur(22px) saturate(1.3);box-shadow:0 1px 0 rgba(255,255,255,.8) inset,0 6px 22px rgba(60,28,42,.10)}
+.card,.profileHead{background:rgba(255,255,255,.86);border:1px solid rgba(255,255,255,.9)}
+.kiosk .card{background:rgba(255,255,255,.9)}
+.navitem.active{background:rgba(255,255,255,.86);border:1px solid rgba(255,255,255,.9)}
+.search{background:rgba(122,75,92,.08)}
+.iconbtn{background:rgba(122,75,92,.10)}
+.btn{border-radius:12px}
+.btn.primary{background:linear-gradient(180deg,#8a5568,#5e3646);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 6px 14px rgba(60,28,42,.20)}
+.btn.primary:active{background:#5e3646}
+.story{border-radius:18px;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset -14px -18px 36px rgba(40,18,28,.22),0 14px 28px rgba(60,28,42,.18)}
+.story::after{content:"";position:absolute;top:-30%;left:-20%;width:75%;height:80%;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.38),transparent 65%);pointer-events:none}
+.pcard{border-radius:16px;border-color:rgba(255,255,255,.9);background:rgba(255,255,255,.9);box-shadow:0 6px 18px rgba(60,28,42,.08)}
+.modal{border-radius:22px}
+.mobileNav{background:rgba(255,255,255,.8);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+.sectiontitle{color:#5f4a53}
+@media print{body::before,body::after{display:none}html{background:#fff}}
 </style>
 <link rel="stylesheet" href="brand.css">
 </head>

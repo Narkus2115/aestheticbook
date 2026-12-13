@@ -250,9 +250,10 @@
   // Ergebnis: Promise<{ok, text?, reason?}>
   function describe(src, res, apiKey) {
     return cropJpeg(src, res.box).then(function (b64) {
-      return fetch("https://api.anthropic.com/v1/messages", {
+      // Ohne eigenen Schlüssel geht die Anfrage an den Server der Praxis (api/describe), der den Schlüssel hält und an Claude weiterreicht.
+      return fetch(apiKey ? "https://api.anthropic.com/v1/messages" : "api/describe", {
         method: "POST",
-        headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2026-10-21", "anthropic-beta": "server-side-fallback-2026-07-01", "anthropic-dangerous-direct-browser-access": "true" },
+        headers: apiKey ? { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2026-10-21", "anthropic-beta": "server-side-fallback-2026-07-01", "anthropic-dangerous-direct-browser-access": "true" } : { "content-type": "application/json" },
         body: JSON.stringify({ model: "claude-opus-5-5", max_tokens: 16000, output_config: { effort: "low" }, fallbacks: "default", system: AI_SYSTEM,
           messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: b64 } },
             { type: "text", text: "Messwerte gesamt: " + JSON.stringify(res.total) + "\nMesswerte je Zone: " + JSON.stringify(res.zones) }] }] })
