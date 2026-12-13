@@ -94,6 +94,9 @@
     mic: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1a7 7 0 0 0 6-6.9z"/></svg>',
     cal: '<svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="M7 2h2v2h6V2h2v2h3a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3zM5 9v10h14V9zm2 2h3v3H7z"/></svg>',
     chevL: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z"/></svg>',
+    box: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 3 6.5v11L12 22l9-4.5v-11zm0 2.2 5.9 3L12 10.1 6.1 7.2zM5 8.8l6 3v7.4l-6-3zm8 10.4v-7.4l6-3v7.4z"/></svg>',
+    megaphone: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 3v18l-7-4.5H8.5l1 5h-3l-1-5H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h8zm-2 3.7-4 2.6v5.4l4 2.6zM21 10h2v4h-2z"/></svg>',
+    phone: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>',
     chevR: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8.6 5.4 10 4l8 8-8 8-1.4-1.4 6.6-6.6z"/></svg>'
   };
 
@@ -644,12 +647,12 @@
       '<button class="logo" data-a="nav" data-v="feed" aria-label="Startseite"><img class="hlogo" src="mono.png" alt=""><span class="word">aestheticbook</span></button>' +
       '<button class="iconbtn searchBtn" title="Patientin suchen" aria-label="Patientin suchen" data-a="nav" data-v="patients">' + I.search + '</button>' +
       '<div class="search">' + I.search + '<input id="q" placeholder="Patientin suchen" value="' + esc(S.q) + '" ' + SEARCH_ATTR + '></div>' +
-      '<div class="topnav">' + navBtn("feed", I.home, "Startseite") + navBtn("patients", I.people, "Patientinnen") + navBtn("calendar", I.cal, "Kalender") + navBtn("open", I.clip, "Offene Einwilligungen", oc) + navBtn("backup", I.save, "Datensicherung") + '</div>' +
+      '<div class="topnav">' + navBtn("feed", I.home, "Startseite") + navBtn("patients", I.people, "Patientinnen") + navBtn("calendar", I.cal, "Kalender") + navBtn("leads", I.megaphone, "Leads", leadsNew()) + navBtn("stock", I.box, "Lager", ordersToSend()) + navBtn("open", I.clip, "Offene Einwilligungen", oc) + navBtn("backup", I.save, "Datensicherung") + '</div>' +
       '<div class="topright"><button class="iconbtn" title="Neue Patientin am Tablet" aria-label="Neue Patientin am Tablet" data-a="startPatient">' + I.plus + '</button>' +
       '<button class="iconbtn" title="Offene Einwilligungen" aria-label="Offene Einwilligungen" data-a="nav" data-v="open">' + I.bell + (oc ? '<span class="badge">' + oc + '</span>' : "") + '</button>' +
       '<button class="iconbtn" title="Sperren" aria-label="Sperren" data-a="lock">' + I.lock + '</button></div></div>';
-    var mobT = { feed: "Startseite", patients: "Patientinnen", calendar: "Kalender", open: "Offene Einwilligungen", backup: "Datensicherung" };
-    var mob = '<div class="mobileNav">' + ["feed", "patients", "calendar", "open", "backup"].map(function (v) { var ic = { feed: I.home, patients: I.people, calendar: I.cal, open: I.clip, backup: I.save }[v]; return '<button class="' + (S.view === v || (v === "patients" && S.view === "profile") ? "active" : "") + '" data-a="nav" data-v="' + v + '" aria-label="' + mobT[v] + '">' + ic + '</button>'; }).join("") + '</div>';
+    var mobT = { feed: "Startseite", patients: "Patientinnen", calendar: "Kalender", leads: "Leads", stock: "Lager", open: "Offene Einwilligungen", backup: "Datensicherung" };
+    var mob = '<div class="mobileNav">' + ["feed", "patients", "calendar", "leads", "stock", "open", "backup"].map(function (v) { var ic = { feed: I.home, patients: I.people, calendar: I.cal, leads: I.megaphone, stock: I.box, open: I.clip, backup: I.save }[v]; return '<button class="' + (S.view === v || (v === "patients" && S.view === "profile") ? "active" : "") + '" data-a="nav" data-v="' + v + '" aria-label="' + mobT[v] + '">' + ic + '</button>'; }).join("") + '</div>';
     var main = "";
     if (S.view === "feed") main = feedView();
     if (S.view === "patients") main = patientsView();
@@ -657,11 +660,13 @@
     if (S.view === "open") main = openView();
     if (S.view === "backup") main = backupView();
     if (S.view === "settings") main = settingsView();
+    if (S.view === "stock") main = safeRender(stockView, function () { return '<div class="card"><p>Das Lager konnte nicht geladen werden.</p></div>'; });
+    if (S.view === "leads") main = safeRender(leadsView, function () { return '<div class="card"><p>Die Leads konnten nicht geladen werden.</p></div>'; });
     if (S.view === "calendar") main = safeRender(calendarView, function () { return '<div class="card"><p>Der Kalender konnte nicht geladen werden.</p></div>'; });
     var rec = recentPatients();
     var left = '<div class="leftcol">' +
       '<div class="navitem" style="cursor:default"><span class="avatar" style="width:36px;height:36px">' + esc(practitionerInitials()) + '</span><span class="nt">' + esc(settings().practitioner) + '</span></div>' +
-      side("feed", I.home, "Startseite", "c1") + side("patients", I.people, "Patientinnen", "c2") + side("calendar", I.cal, "Kalender", "c7", safeRender(todayApCount, function () { return 0; }), true) + side("open", I.clip, "Offene Einwilligungen", "c3", oc) +
+      side("feed", I.home, "Startseite", "c1") + side("patients", I.people, "Patientinnen", "c2") + side("calendar", I.cal, "Kalender", "c7", safeRender(todayApCount, function () { return 0; }), true) + side("leads", I.megaphone, "Leads", "c2", leadsNew()) + side("stock", I.box, "Lager", "c5", ordersToSend()) + side("open", I.clip, "Offene Einwilligungen", "c3", oc) +
       '<button class="navitem" data-a="startPatient"><span class="ni c4">' + I.tablet + '</span><span class="nt">Fragebogen am Tablet</span></button>' +
       side("backup", I.save, "Datensicherung", "c5") + side("settings", I.gear, "Einstellungen", "c6") +
       (rec.length ? '<div class="sectiontitle">Zuletzt angesehen</div>' + rec.map(function (p) { return '<button class="navitem" data-a="profile" data-id="' + p.id + '">' + avatarHtml(p, "") + '<span class="nt">' + esc(fullName(p)) + '</span></button>'; }).join("") : "") +
@@ -692,8 +697,7 @@
   }
   // „Demnächst“: geplante Funktionen ohne Funktion (für Besucher sichtbar). Rechte Spalte, auf dem iPad im Feed.
   function roadmapCard(cls) {
-    var items = [[I.sparkle, "KI-Hautanalyse", "Pigmentflecken, Rötungen und feine Linien auf Fotos erkennen und im Verlauf vergleichen."],
-      [I.wand, "Behandlungssimulation", "Ein mögliches Ergebnis schon vor der Behandlung am Foto zeigen."],
+    var items = [[I.wand, "Behandlungssimulation", "Ein mögliches Ergebnis schon vor der Behandlung am Foto zeigen."],
       [I.mic, "Assistent für Behandlungsnotizen", "Notizen diktieren, der Assistent schlägt einen fertigen Eintrag vor."]];
     return '<div class="card roadmap ' + cls + '" aria-label="Demnächst verfügbar"><div class="rmHead"><h3>Demnächst</h3><span class="rmTag">In Entwicklung</span></div>' +
       '<p class="rmSub">Geplante Funktionen, noch nicht verfügbar.</p><ul class="rmList">' + items.map(function (x) {
@@ -1006,6 +1010,11 @@
       }).join("") + '</table>' +
       (cur.questions ? '<div class="note"><b>Fragen der Patientin:</b> ' + esc(cur.questions) + '</div>' : "") +
       (cur.signature ? '<div style="margin-top:10px"><img src="' + cur.signature + '" alt="" style="height:70px"><div class="stepSub">Unterschrift Patientin</div></div>' : "") + '</div>' +
+      (function () {
+        var lc = byPatient("treatconsent", p.id).filter(function (c) { return c.type === "laser" && c.laser; })[0];
+        return lc ? '<div class="card"><h3>Laser-Haarentfernung: Angaben vom ' + fmtDT(lc.createdAt) + '</h3>' + laserAnswersHtml(lc).replace("<p><b>Zusatzfragen zur Laserbehandlung:</b></p>", "") +
+          '<dl class="meta"><dt>Hauttyp</dt><dd>Fitzpatrick ' + esc(lc.laser.fitz || "") + '</dd><dt>Körperstellen</dt><dd>' + esc((lc.areas || []).join(", ")) + '</dd></dl><button class="btn" data-a="viewConsent" data-id="' + lc.id + '">' + I.doc + 'Dokument öffnen</button></div>' : "";
+      })() +
       '<div class="card"><h3>Versionen</h3><p class="stepSub" style="margin-top:0">Ältere Versionen bleiben unverändert gespeichert (§ 630f BGB). Änderungen gegenüber der Vorversion sind gelb markiert.</p>' +
       versions.map(function (v, i) { return '<div class="ver"><span>' + fmtDT(v.createdAt) + (i === 0 ? " · aktuell" : "") + '</span><button class="btn" data-a="anVer" data-id="' + v.id + '">' + (v.id === cur.id ? "angezeigt" : "ansehen") + '</button></div>'; }).join("") + '</div>';
   }
@@ -1280,7 +1289,7 @@
       '<div class="lbTools">' + (fromCmp ? "" : '<button class="btn lbBtn" data-a="lbCompare" data-id="' + en.id + '" data-i="' + i + '">' + I.compare + 'Vergleichen</button>') +
       '<div class="faceActions"></div></div></div>';   // Platzhalter für Aktionen der Gesichtsanalyse (window.ABFace)
     // Bei offener Gesichtsanalyse schließt ein Tippen auf das Foto (beim Erklären der Linien) das Großbild nicht
-    lb.onclick = function (ev) { var t = ev && ev.target; if (t && t.closest && !t.closest(".lbClose") && (t.closest(".lbTools") || t.closest(".lbPanel") || (lb.classList.contains("lbFace") && t.closest(".lbFrame")))) return; closeLightbox(); };
+    lb.onclick = function (ev) { var t = ev && ev.target; if (t && t.closest && !t.closest(".lbClose") && (t.closest(".lbTools") || t.closest(".lbPanel") || ((lb.classList.contains("lbFace") || lb.classList.contains("lbSkin")) && t.closest(".lbFrame")))) return; closeLightbox(); };
     document.body.appendChild(lb);
     S.lbEl = lb; S.lbPhoto = { src: src, date: day, dateText: fmtIso(day), label: lbl, kind: photoKind(ph), caption: photoCaption(ph), areas: (en.areas || []).slice(), entryId: en.id, photoIndex: i, patientId: en.patientId };
     faceHook("lightbox", lb, S.lbPhoto);
@@ -1539,7 +1548,90 @@
   function faceLbInit(lb, photo) {
     var box = lb && lb.querySelector ? lb.querySelector(".faceActions") : null;
     if (!box || !photo || S.mode !== "panel" || !faceApi()) return;
-    box.innerHTML = '<button class="btn lbBtn" data-a="faceLb" aria-pressed="false">' + I.face + 'Gesichtsanalyse</button>';
+    box.innerHTML = '<button class="btn lbBtn" data-a="faceLb" aria-pressed="false">' + I.face + 'Gesichtsanalyse</button>' +
+      (skinApi() ? '<button class="btn lbBtn" data-a="skinLb" aria-pressed="false">' + I.sparkle + 'Hautanalyse</button>' : "");
+  }
+  // ---------- Hautanalyse (skin.js): eigene Seitenleiste im Großbild, Ergebnis als Datensatz kind "skinanalysis" für den Verlauf
+  var SX = { mem: {}, layer: "red" };
+  function skinApi() { var K = window.ABSkin; return K && typeof K.analyze === "function" && faceApi() ? K : null; }
+  function skinLbClose() {
+    var lb = S.lbEl; if (!lb || !lb.classList.contains("lbSkin")) return;
+    lb.classList.remove("lbSkin");
+    var pn = lb.querySelector(".lbPanel"), cv = lb.querySelector("canvas.skinOv"), b = lb.querySelector('.faceActions [data-a="skinLb"]');
+    if (pn) pn.remove(); if (cv) cv.remove(); if (b) b.setAttribute("aria-pressed", "false");
+  }
+  function skinLbToggle() {
+    var lb = S.lbEl, ph = S.lbPhoto, K = skinApi(); if (!lb || !ph || !K) return;
+    if (lb.classList.contains("lbSkin")) { skinLbClose(); return; }
+    if (lb.classList.contains("lbFace")) faceLbToggle();   // Gesichtsanalyse schließen
+    lb.classList.add("lbSkin");
+    var b = lb.querySelector('.faceActions [data-a="skinLb"]'); if (b) b.setAttribute("aria-pressed", "true");
+    var pn = document.createElement("div"); pn.className = "lbPanel"; pn.setAttribute("role", "region"); pn.setAttribute("aria-label", "Hautanalyse");
+    lb.appendChild(pn);
+    var h = srcHash(ph.src), st = SX.mem[h];
+    if (!st || (!st.ok && !st.run)) {
+      SX.mem[h] = { run: true };
+      K.analyze(ph.src).then(function (r) { SX.mem[h] = r; if (r.ok) skinSave(ph, h, r, K); if (S.lbEl === lb) skinLbPaint(); });
+    }
+    skinLbPaint();
+  }
+  function skinSave(ph, h, r, K) {
+    try {
+      if (!ph.patientId || DB.all.some(function (d) { return d.kind === "skinanalysis" && d.srcHash === h; })) return;
+      var p = patient(ph.patientId), doc = { id: uid(), kind: "skinanalysis", patientId: ph.patientId, entryId: ph.entryId || null, photoIndex: ph.photoIndex, srcHash: h, date: ph.date, createdAt: Date.now(),
+        engine: (K.version && K.version.model) || "", seg: !!r.seg, total: r.total, zones: r.zones };
+      if (p && p.demo) doc.demo = true;
+      DB.put(doc).catch(function () { /* nur im Speicher */ });
+    } catch (e) { /* nur im Speicher */ }
+  }
+  // Älteste frühere Hautanalyse derselben Patientin: Grundlage für „Veränderung seit“
+  function skinPrev(ph) {
+    var h = srcHash(ph.src), prev = null;
+    DB.all.forEach(function (d) { if (d.kind === "skinanalysis" && d.patientId === ph.patientId && d.srcHash !== h && d.date && d.date < ph.date && (!prev || d.date < prev.date)) prev = d; });
+    return prev ? { dateText: fmtIso(prev.date), total: prev.total } : null;
+  }
+  function skinLbPaint() {
+    var lb = S.lbEl, ph = S.lbPhoto, K = skinApi(); if (!lb || !ph || !K || !lb.classList.contains("lbSkin")) return;
+    var pn = lb.querySelector(".lbPanel"); if (!pn) return;
+    var st = SX.mem[srcHash(ph.src)], body;
+    if (!st || st.run) body = faceBusyHtml("Hautanalyse läuft auf diesem Gerät …", faceApi());
+    else if (!st.ok) body = '<div class="fErr">' + esc(st.noFace ? "Kein Gesicht erkannt. Für die Hautanalyse muss das Gesicht frontal und gut beleuchtet im Bild sein." : st.reason) + '</div>';
+    else body = K.renderHtml(st, SX.layer, skinPrev(ph)) + skinAiHtml(ph, st);
+    pn.innerHTML = '<div class="fpHead"><div><b>Hautanalyse</b><span>' + FACE_SUB + '</span></div><button class="fpX" data-a="skinLb" aria-label="Analyse schließen">' + I.close + '</button></div>' + body;
+    skinDraw();
+  }
+  // Beschreibung in Worten durch Claude: nur auf Knopfdruck, Text wird am Analyse-Datensatz gespeichert
+  function skinDoc(ph) { var h = srcHash(ph.src); return DB.all.find(function (d) { return d.kind === "skinanalysis" && d.srcHash === h; }); }
+  function skinAiHtml(ph, st) {
+    var doc = skinDoc(ph), text = st.aiText || (doc && doc.aiText) || "";
+    var h = '<h4 class="skH">Beschreibung</h4>';
+    if (text) return h + '<p class="skAi">' + esc(text).replace(/\n+/g, "</p><p class=\"skAi\">") + '</p><p class="fcDisc">Erstellt von Claude aus diesem Foto und den Messwerten. Keine Diagnose.</p>';
+    if (st.aiRun) return h + faceBusyHtml("Claude beschreibt das Hautbild …", null);
+    if (!settings().aiKey) return h + '<p class="fcDisc">Für eine Beschreibung in Worten in den Einstellungen einen Claude-API-Schlüssel hinterlegen.</p>';
+    return h + (st.aiErr ? '<div class="fErr">' + esc(st.aiErr) + '</div>' : "") + '<button class="btn primary" data-a="skinAi">' + I.sparkle + 'Mit Claude beschreiben</button><p class="fcDisc">Dafür wird der Gesichtsausschnitt dieses Fotos an Anthropic gesendet.</p>';
+  }
+  function skinAiRun() {
+    var lb = S.lbEl, ph = S.lbPhoto, K = skinApi(), key = settings().aiKey; if (!lb || !ph || !K || !key) return;
+    var st = SX.mem[srcHash(ph.src)]; if (!st || !st.ok || st.aiRun) return;
+    st.aiRun = true; st.aiErr = ""; skinLbPaint();
+    K.describe(ph.src, st, key).then(function (r) {
+      st.aiRun = false;
+      if (r.ok) { st.aiText = r.text; var doc = skinDoc(ph); if (doc) DB.put(Object.assign({}, doc, { aiText: r.text, aiModel: r.model || "", aiAt: Date.now() })).catch(function () { /* nur im Speicher */ }); }
+      else st.aiErr = r.reason;
+      if (S.lbEl === lb) skinLbPaint();
+    });
+  }
+  function skinDraw() {
+    var lb = S.lbEl, ph = S.lbPhoto, K = skinApi(); if (!lb || !ph || !K || !lb.classList.contains("lbSkin")) return;
+    var fr = lb.querySelector(".lbFrame"), img = fr ? fr.querySelector("img") : null, st = SX.mem[srcHash(ph.src)]; if (!img || !st || !st.ok) return;
+    var go = function () {
+      var r = img.getBoundingClientRect(); if (S.lbEl !== lb || !r.width || !r.height) return;
+      var cv = fr.querySelector("canvas.skinOv");
+      if (!cv) { cv = document.createElement("canvas"); cv.className = "faceOv skinOv"; cv.setAttribute("aria-hidden", "true"); fr.appendChild(cv); }
+      var d = Math.min(2, window.devicePixelRatio || 1); cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d);
+      K.drawOverlay(cv, st, SX.layer);
+    };
+    if (img.complete && img.naturalWidth) go(); else img.addEventListener("load", go);
   }
   function faceLbToggle() {
     var lb = S.lbEl, ph = S.lbPhoto; if (!lb || !ph || !faceApi()) return;
@@ -1621,7 +1713,7 @@
         var list = hookPhotos(cmpPhotos());
         if (list.length >= 2) { var c = document.getElementById("cmpCard"); if (c) faceApplyCmp(c, list, true); if (S.fullEl) faceApplyCmp(S.fullEl, list, true); }
       }
-      faceDrawLb();
+      faceDrawLb(); skinDraw();
     } catch (e) { if (window.console) console.warn("Gesichtsanalyse", e); }
   }
   function faceOnResize() { clearTimeout(FX.rz); FX.rz = setTimeout(faceRedraw, 200); }
@@ -1642,7 +1734,7 @@
   function docsTab(p) {
     var docs = [];
     byPatient("anamnesis", p.id).forEach(function (d) { docs.push({ t: "Gesundheitsfragebogen", d: d, a: "tab", v: "info" }); });
-    byPatient("treatconsent", p.id).forEach(function (d) { docs.push({ t: d.refused ? "Ablehnung der Behandlung" : "Aufklärung und Einwilligung: Hyaluron-Filler", d: d, a: "viewConsent" }); });
+    byPatient("treatconsent", p.id).forEach(function (d) { docs.push({ t: d.refused ? "Ablehnung der Behandlung" : "Aufklärung und Einwilligung: " + (d.type === "laser" ? "Laser-Haarentfernung" : "Hyaluron-Filler"), d: d, a: "viewConsent" }); });
     byPatient("consent", p.id).forEach(function (d) { docs.push({ t: { fotos: "Einwilligung Fotos", datenschutz: "Datenschutzhinweise gelesen", info: "Patienteninformation gelesen" }[d.type] || d.type, d: d }); });
     docs.sort(function (a, b) { return b.d.createdAt - a.d.createdAt; });
     if (!docs.length) return emptyState(I.doc, "Noch keine Dokumente", "Fragebögen und Einwilligungen erscheinen hier.");
@@ -1670,6 +1762,8 @@
       '<label class="f" for="setName">Name der Behandlerin (Standard)</label><input class="i" id="setName" value="' + esc(s.practitioner) + '">' +
       '<label class="f" for="setPin">PIN für den Praxisbereich (4 Ziffern)</label><input class="i" id="setPin" inputmode="numeric" maxlength="4" placeholder="neue PIN" value="" autocomplete="off">' +
       calSettingsHtml() +
+      '<label class="f" for="setAi">Claude-API-Schlüssel für die Beschreibung der Hautanalyse</label><input class="i" id="setAi" type="password" placeholder="' + (s.aiKey ? "gespeichert, zum Ändern neu eingeben" : "sk-ant-…") + '" value="" autocomplete="off">' +
+      '<p class="stepSub">Der Schlüssel bleibt auf diesem Gerät und ist nicht Teil der Datensicherung.</p>' +
       '<p><button class="btn primary" data-a="saveSettings">Speichern</button></p>' +
       '<h3 style="margin-top:24px">Demo</h3><p class="stepSub">Für Vorführungen: zwei Beispiel-Patientinnen mit Behandlungen, Fotos und Terminen anlegen.</p><button class="btn" data-a="demo">Beispieldaten anlegen</button>' +
       '<h3 style="margin-top:24px;color:var(--red)">Beispieldaten löschen</h3><p class="stepSub">Löscht nur die Beispiel-Patientinnen mit allen Einträgen. Echte Patientinnen bleiben erhalten (Aufbewahrung 10 Jahre).</p><button class="btn danger" data-a="wipe">Beispieldaten löschen</button></div>';
@@ -2008,8 +2102,8 @@
     if (o.id && (!a || a.kind !== "appointment")) return;
     var day = a ? apDay(a) : (isoParts(o.day) ? String(o.day).slice(0, 10) : (S.view === "calendar" && isoParts(S.calDay) ? S.calDay : isoDay(Date.now())));
     var min = a ? apMin(a) : (o.min != null && !isNaN(o.min) ? Math.max(0, Math.min(1425, Math.round(o.min / 5) * 5)) : apDefaultMin(day));
-    S.ap = { id: a ? a.id : null, pid: a ? (a.patientId || null) : (o.pid && patient(o.pid) ? o.pid : null), guest: a ? !a.patientId : false,
-      gName: a ? a.guestName || "" : "", gPhone: a ? a.guestPhone || "" : "", dur: a ? apDur(a) : (o.dur || cfg.dur), status: a ? (AP_ST.indexOf(a.status) >= 0 ? a.status : "geplant") : "geplant" };
+    S.ap = { id: a ? a.id : null, pid: a ? (a.patientId || null) : (o.pid && patient(o.pid) ? o.pid : null), guest: a ? !a.patientId : !!o.gName, leadId: o.leadId || null,
+      gName: a ? a.guestName || "" : (o.gName || ""), gPhone: a ? a.guestPhone || "" : (o.gPhone || ""), dur: a ? apDur(a) : (o.dur || cfg.dur), status: a ? (AP_ST.indexOf(a.status) >= 0 ? a.status : "geplant") : "geplant" };
     var A = S.ap, h0 = Math.floor(min / 60), m0 = min % 60, tr = a ? a.treatment || "" : (o.treatment || "");
     var hours = "", mins = "", hFrom = Math.min(6, cfg.start, h0), hTo = Math.max(22, cfg.end - 1, h0);
     for (var h = hFrom; h <= hTo; h++) hours += '<option value="' + h + '"' + (h === h0 ? " selected" : "") + '>' + pad(h) + '</option>';
@@ -2092,9 +2186,12 @@
     }
     var clash = apActive(doc) ? apConflicts(day, h * 60 + mi, dur, doc.id) : [];
     DB.put(doc).then(function () {
+      var ld = A.leadId ? docById(A.leadId) : null;
+      if (ld) return leadPut(Object.assign({}, ld, { status: "termin", apId: doc.id }), "Termin vereinbart: " + apHistWhen(start, dur) + (tr ? ", " + tr : ""));
+    }).then(function () {
       closeModal();
       if (S.view === "calendar") S.calDay = day;
-      calRerender();
+      calRerender(); if (S.view === "leads") render();
       toast(msg + (clash.length ? ". Hinweis: überschneidet sich mit " + clash.map(apName).join(", ") : ""));
     }).catch(function (er) { fail("Speichern fehlgeschlagen. Bitte App schließen und neu öffnen. " + errMsg(er)); });
   }
@@ -2289,6 +2386,25 @@
   }
 
   // new treatment entry
+  // Laser-Sitzung: Parameter je Sitzung (Teil F des Formulars). Sie stehen strukturiert in doc.laser und lesbar am Anfang der Notiz.
+  var LASER_T = "Laser-Haarentfernung";
+  function laserSessionHtml(pid, on) {
+    var lc = byPatient("treatconsent", pid).filter(function (c) { return c.type === "laser" && !c.refused; })[0];
+    var n = byPatient("treatment", pid).filter(function (t) { return t.laser && !t.correctsId; }).length + 1, total = lc && lc.laser ? lc.laser.sessions : "";
+    function f(id, label, ph, mode, val) { return '<div><label class="f" for="' + id + '">' + label + '</label><input class="i" id="' + id + '"' + (mode ? ' inputmode="' + mode + '"' : "") + ' placeholder="' + (ph || "") + '" value="' + esc(val || "") + '"></div>'; }
+    return '<div id="tLaser" class="tLaser' + (on ? "" : " hidden") + '"><b>Laser-Sitzung</b><div class="row">' + f("lsArea", "Körperstelle", "", "", lc ? (lc.areas || []).join(", ") : "") + f("lsNo", "Sitzung Nr.", "", "", n + (total ? " von " + total : "")) + '</div>' +
+      '<div class="row">' + f("lsDev", "Gerät und Handstück", "", "", lc && lc.laser ? lc.laser.device : "") + f("lsMode", "Modus", "z. B. Smoothpulse") + '</div>' +
+      '<div class="row4">' + f("lsJ", "J/cm²", "", "decimal") + f("lsMs", "Impuls (ms)", "", "decimal") + f("lsHz", "Hz", "", "decimal") + f("lsShots", "Impulse", "", "numeric") + '</div>' +
+      '<div class="row"><div><label class="f" for="lsReact">Reaktion der Haut</label><select class="i" id="lsReact"><option>keine</option><option>Rötung</option><option>Schwellung um die Haarwurzeln</option><option>Rötung und Schwellung</option><option>sonstige (siehe Notiz)</option></select></div>' + f("lsPain", "Schmerz (0 bis 10)", "", "numeric") + '</div>' +
+      '<label class="check"><input type="checkbox" id="lsAsk"><span>Vor der Sitzung gefragt: Sonne, neue Medikamente, Schwangerschaft, Hautzustand unauffällig</span></label></div>';
+  }
+  function laserSessionRead() {
+    var g = function (id) { return fieldVal(id).trim(); };
+    return { area: g("#lsArea"), no: g("#lsNo"), device: g("#lsDev"), mode: g("#lsMode"), j: g("#lsJ"), ms: g("#lsMs"), hz: g("#lsHz"), shots: g("#lsShots"), react: g("#lsReact"), pain: g("#lsPain"), asked: !!($("#lsAsk") && $("#lsAsk").checked) };
+  }
+  function laserSessionText(l) {
+    return "Laser: " + [l.area, l.no ? "Sitzung " + l.no : "", l.device, l.mode, l.j ? l.j + " J/cm²" : "", l.ms ? l.ms + " ms" : "", l.hz ? l.hz + " Hz" : "", l.shots ? l.shots + " Impulse" : "", "Reaktion: " + l.react, l.pain ? "Schmerz " + l.pain + "/10" : "", l.asked ? "Kurzabfrage unauffällig" : ""].filter(Boolean).join(" · ");
+  }
   function treatmentModal(pid, correctsId) {
     var p = patient(pid); if (!p) return;
     var lastC = byPatient("treatconsent", pid).filter(function (c) { return !c.refused; })[0];
@@ -2302,8 +2418,10 @@
       (an ? (yesT.length ? '<div class="warnbox"><b>Fragebogen vom ' + fmtDate(an.createdAt) + ':</b> ' + yesT.map(function (q) { var ad = ansDetail(an.answers[q.id]); return esc(shortQ(q)) + (ad ? " (" + esc(ad) + ")" : ""); }).join(" · ") + '</div>' : "") : '<div class="warnbox">Kein Gesundheitsfragebogen vorhanden.</div>') +
       (correctsId ? '<div class="note">Der ursprüngliche Eintrag vom ' + (orig ? fmtDT(orig.createdAt) : "") + ' bleibt unverändert sichtbar. Die Korrektur wird als neuer Eintrag mit Datum gespeichert.</div>' : "") +
       '<div class="row"><div><label class="f req" for="tDate">Datum</label><input class="i" type="date" id="tDate" value="' + day + '"></div><div><label class="f req" for="tBy">Behandelt von</label><input class="i" id="tBy" value="' + esc(base.behandler || settings().practitioner) + '"></div></div>' +
-      '<label class="f">Behandelte Bereiche</label><div class="chips" id="tAreas">' + C.treatments.map(function (t) { var on = (base.areas || []).indexOf(t) >= 0; return '<button class="chip' + (on ? " sel" : "") + '" data-a="toggleArea" data-v="' + esc(t) + '" data-on="' + (on ? 1 : 0) + '">' + esc(t) + '</button>'; }).join("") + '</div>' +
-      '<div class="row3"><div><label class="f" for="tProd">Produkt</label><input class="i" id="tProd" value="' + esc(base.product || "") + '" placeholder="z. B. Juvederm Volbella"></div><div><label class="f req" for="tLot">Charge (LOT)</label><input class="i" id="tLot" value="' + esc(orig ? orig.lot || "" : "") + '" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false"></div><div><label class="f" for="tAmt">Menge (ml)</label><input class="i" id="tAmt" inputmode="decimal" value="' + esc(orig ? orig.amount || "" : base.amount || "") + '"></div></div>' +
+      '<label class="f">Behandelte Bereiche</label><div class="chips" id="tAreas">' + C.treatments.concat(C.laser ? [LASER_T] : []).map(function (t) { var on = (base.areas || []).indexOf(t) >= 0; return '<button class="chip' + (on ? " sel" : "") + '" data-a="toggleArea" data-v="' + esc(t) + '" data-on="' + (on ? 1 : 0) + '">' + esc(t) + '</button>'; }).join("") + '</div>' +
+      '<div class="row3"><div><label class="f" for="tProd">Produkt</label><input class="i" id="tProd" list="tProdList" value="' + esc(base.product || "") + '" placeholder="z. B. Juvederm Volbella" autocomplete="off"><datalist id="tProdList">' + stockItems().map(function (s) { return '<option value="' + esc(s.name) + '">'; }).join("") + '</datalist></div><div><label class="f req" for="tLot">Charge (LOT)</label><input class="i" id="tLot" value="' + esc(orig ? orig.lot || "" : "") + '" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false"></div><div><label class="f" for="tAmt">Menge (ml)</label><input class="i" id="tAmt" inputmode="decimal" value="' + esc(orig ? orig.amount || "" : base.amount || "") + '"></div></div>' +
+      (correctsId ? "" : '<p class="stepSub tStock" id="tStock"></p>') +
+      (C.laser ? laserSessionHtml(pid, (base.areas || []).indexOf(LASER_T) >= 0) : "") +
       '<label class="f" for="tNotes">Was wurde gemacht? Verlauf, Besonderheiten, Empfehlung</label><textarea class="i" id="tNotes" style="min-height:110px">' + esc(orig ? orig.notes || "" : "") + '</textarea>' +
       (canPhoto
         ? '<label class="f">Fotos</label><p class="stepSub npHint">Bitte bei jedem Foto wählen, wann es aufgenommen wurde. Die Beschreibung ist freiwillig.</p><div class="npList" id="tPhotos"></div>' +
@@ -2312,7 +2430,7 @@
       (!correctsId ? '<div class="warnbox' + (consentFor(pid, day) ? " hidden" : "") + '" id="tNoConsent" style="margin-top:12px">Für dieses Datum liegt keine unterschriebene Einwilligung vor.<br><button class="btn primary" data-a="newConsent" data-id="' + pid + '">' + I.sign + 'Aufklärung starten</button><label class="check"><input type="checkbox" id="tNoConsentOk"><span>Einwilligung liegt anders vor oder es wurde nicht injiziert</span></label></div>' : "") +
       '<div class="err" id="tErr"></div></div>' +
       '<div class="modalFoot"><button class="btn" data-a="closeModal">Abbrechen</button><button class="btn primary" data-a="saveTreatment" data-id="' + pid + '" data-c="' + (correctsId || "") + '">In der Akte speichern</button></div>', true);
-    renderNewPhotos();
+    renderNewPhotos(); stockHintPaint();
   }
   // Jedes neue Foto: Zeitpunkt (Vorher / Direkt nach / Kontrolle / Ergebnis) und optionale Kurzbeschreibung.
   function renderNewPhotos() {
@@ -2336,27 +2454,133 @@
 
   // Aufklärung + Einwilligung. Teil C (Behandlerin) zuerst; Teil D (Patientin) erst nach abgeschlossenem Gespräch.
   var HARD = ["q12", "q21", "q22"];
-  function consentTextHtml(lang, refused) {
+  function consentTextHtml(lang, refused, type) {
+    if (type === "laser") return refused ? "<b>Ablehnung:</b> " + esc(C.laser.refusalText) : C.laser.consentText.map(esc).join("<br><br>");
     var pc = contentFor(lang);
     var main = refused ? '<b>' + esc(TL(lang, "consentRefusalLabel")) + '</b> ' + esc(pc.refusalText) : pc.consentText.map(esc).join("<br><br>");
     if (lang === "de") return main;
     var de = refused ? "<b>Ablehnung:</b> " + esc(C.refusalText) : C.consentText.map(esc).join("<br>");
     return main + '<div class="deBinding" lang="de"><b>' + esc(TL(lang, "consentGermanBinding")) + '</b><br>' + de + '</div>';
   }
-  function consentModal(pid) {
+  // ---------- Laser-Haarentfernung: Zusatzfragen (B) und Beratungsprotokoll (C) nach NiSV § 3; Texte in content-laser.js, nur Deutsch
+  function laserInfo() { var ph = C.practice.phone; return C.laser.infoHtml.split("{TEL}").join(ph ? "Tel. <b>" + esc(ph) + "</b>" : esc(TL("de", "telFallback"))); }
+  function lastLaser(pid) { return byPatient("treatconsent", pid).filter(function (c) { return c.type === "laser" && c.laser; })[0] || kind("treatconsent").filter(function (c) { return c.type === "laser" && c.laser; }).sort(function (a, b) { return b.createdAt - a.createdAt; })[0]; }
+  // Schritt 1 füllt die Kundin allein aus (Tablet im Übergabemodus), Schritt 2 nach PIN die Behandlerin: nur prüfen und bestätigen.
+  function laserStep1Html() {
+    var L = C.laser;
+    return '<div id="lStep1"><div class="note">Bitte lesen Sie zuerst die Information und beantworten Sie dann alle Fragen. Danach geben Sie das Tablet zurück.</div>' +
+      '<details class="lInfo" open><summary>A. Information zur Haarentfernung mit dem Laser</summary><div class="lInfoB">' + laserInfo() + '</div></details>' +
+      '<h3 style="margin-top:18px">B. Ihre Angaben</h3><p class="stepSub">Bitte beantworten Sie jede Frage. Ihre persönlichen Daten und den Gesundheitsfragebogen haben wir schon, Sie müssen sie nicht noch einmal eingeben.</p><div class="note hidden" id="lKeep"></div>' +
+      L.questions.map(function (q, i) {
+        return '<div class="q" id="lq_' + q.id + '"><div class="qt">' + (i + 1) + '. ' + esc(q.t) + '</div>' + (q.opts
+          ? '<div class="chips">' + q.opts.map(function (o) { return '<button class="chip" data-a="lq" data-q="' + q.id + '" data-v="' + esc(o) + '">' + esc(o) + '</button>'; }).join("") + '</div>'
+          : '<div class="yn"><button class="n" data-a="lq" data-q="' + q.id + '" data-v="n">Nein</button><button class="j" data-a="lq" data-q="' + q.id + '" data-v="j">Ja</button></div>' +
+            '<textarea class="i hidden" id="ld_' + q.id + '" placeholder="' + esc(q.d || "Wenn ja, bitte kurz beschreiben") + '"></textarea>') + '</div>';
+      }).join("") +
+      '<h3 style="margin-top:18px">Welche Körperstellen möchten Sie behandeln lassen?</h3><div class="chips">' + L.areas.map(function (t) { return '<button class="chip" data-a="toggleCArea" data-v="' + esc(t) + '" data-on="0">' + esc(t) + '</button>'; }).join("") + '</div>' +
+      '<input class="i" id="cOther" placeholder="Sonstiges: bitte angeben" style="margin-top:6px">' +
+      '<div class="err" id="lErr1"></div><button class="btn primary big" data-a="lDone" id="lDoneBtn" style="width:100%;justify-content:center;margin-top:8px">Fertig</button>' +
+      '<div id="lGate" class="note hidden"><b>Vielen Dank. Bitte geben Sie das Tablet jetzt zurück.</b><div class="lGateRow"><input type="password" inputmode="numeric" maxlength="4" id="lPin" placeholder="PIN der Praxis" class="i" autocomplete="off"><button class="btn primary" data-a="lUnlock">Weiter</button></div></div></div>';
+  }
+  function laserPartHtml(pid, an) {
+    var L = C.laser, lastDoc = lastLaser(pid) || {}, last = lastDoc.laser || {};
+    function opt(list, v) { return '<option value="">bitte wählen</option>' + list.map(function (o) { return '<option' + (o === v ? " selected" : "") + '>' + o + '</option>'; }).join(""); }
+    return '<h3 style="margin-top:18px">C. Beratungsprotokoll</h3><p class="stepSub">Die Angaben der Kundin sind übernommen. Bitte prüfen, ergänzen und bestätigen.</p><div class="warnbox" id="lSum"></div>' +
+      '<div class="row"><div><label class="f req" for="lFitz">Hauttyp nach Fitzpatrick</label><select class="i" id="lFitz">' + opt(["I", "II", "III", "IV", "V", "VI"]) + '</select></div><div><label class="f" for="lHair">Haarstärke</label><select class="i" id="lHair">' + opt(["fein", "mittel", "kräftig"]) + '</select></div></div>' +
+      '<label class="f" for="lSpare">Muttermale, Tätowierungen, Hautveränderungen im Gebiet (werden ausgespart)</label><input class="i" id="lSpare" placeholder="keine oder Stelle angeben">' +
+      '<div class="row"><div><label class="f req" for="lDev">Gerät und Handstück</label><input class="i" id="lDev" value="' + esc(last.device || "") + '" placeholder="z. B. Asclepion MeDioStar, Monolith M"></div><div><label class="f" for="lNm">Wellenlänge (nm)</label><input class="i" id="lNm" inputmode="numeric" value="' + esc(last.nm || "") + '"></div></div>' +
+      '<div class="row"><div><label class="f req" for="lSess">Voraussichtliche Sitzungen</label><input class="i" id="lSess" inputmode="numeric" value="' + esc(last.sessions || "8") + '"></div><div><label class="f req" for="lInt">Abstand (Wochen)</label><input class="i" id="lInt" value="' + esc(last.interval || "6 bis 8") + '"></div></div>' +
+      '<label class="f" for="lTest">Probeimpulse: Stelle, Einstellung, Reaktion</label><input class="i" id="lTest" placeholder="z. B. Achsel, 12 J/cm², nach 10 Min. leichte Rötung">' +
+      '<div class="row"><div><label class="f req" for="cCost">Kosten pro Sitzung (€)</label><input class="i" id="cCost" inputmode="decimal" value="' + esc(lastDoc.cost || "") + '"></div><div><label class="f req" for="lMed">Ärztliche Abklärung vor Beginn</label><select class="i" id="lMed">' + opt(["nicht nötig", "empfohlen", "erfolgt"], "nicht nötig") + '</select></div></div>' +
+      '<input class="i" id="lMedNote" placeholder="Abklärung: Grund, Datum, Praxis (falls empfohlen oder erfolgt)" style="margin-top:6px">' +
+      '<div class="row"><div><label class="f req" for="cBy">Beratung durch</label><input class="i" id="cBy" value="' + esc(settings().practitioner) + '"></div><div><label class="f req" for="lNisv">Fachkunde nach NiSV, Nachweis vom</label><input class="i" id="lNisv" value="' + esc(last.nisv || "") + '" placeholder="Datum des Nachweises"></div></div>' +
+      '<label class="f" for="cNotes">Fragen der Kundin, Antworten, Besonderheiten (falls vorhanden)</label><textarea class="i" id="cNotes"></textarea>' +
+      '<label class="check"><input type="checkbox" data-topic="all"><span>Im persönlichen Gespräch besprochen: ' + esc(L.topics.join("; ")) + '</span></label>' +
+      '<label class="check"><input type="checkbox" id="cTalk"><span>Beratungsgespräch persönlich geführt (Dauer ca. <input class="i" id="cMin" inputmode="numeric" value="15" style="width:70px;display:inline-block;padding:4px 8px"> Min.)</span></label>' +
+      '<label class="check"><input type="checkbox" id="cContra"><span>Gesundheitsfragebogen' + (an ? " vom " + fmtDT(an.createdAt) : "") + ' und Zusatzfragen geprüft, Gegenanzeigen ausgeschlossen</span></label>';
+  }
+  function lqSet(el, v) {
+    var id = el.getAttribute("data-q"); S.consent.la[id] = v;
+    Array.prototype.forEach.call(el.parentNode.children, function (b) { b.classList.toggle(b.classList.contains("chip") ? "sel" : "on", b === el); });
+    var dt = $("#ld_" + id); if (dt) dt.classList.toggle("hidden", v !== "j");
+    var qe = $("#lq_" + id); if (qe) qe.classList.remove("missing");
+  }
+  // Angaben, die sich selten ändern, aus dem letzten Laser-Formular derselben Kundin übernehmen. Sonne, Epilation, Medikamente und Cremes (l1, l2, l6, l7) werden jedes Mal neu gefragt.
+  var LQ_KEEP = ["l3", "l4", "l5", "l8", "l9", "l10", "l11", "l12", "l13", "l14", "l15"];
+  function laserPrefill(pid) {
+    var prev = byPatient("treatconsent", pid).filter(function (c) { return c.type === "laser" && c.laser && c.laser.answers; })[0]; if (!prev) return;
+    LQ_KEEP.forEach(function (id) {
+      var a = prev.laser.answers[id]; if (!a || !a.a) return;
+      var b = $all('[data-a="lq"][data-q="' + id + '"]').filter(function (x) { return x.getAttribute("data-v") === a.a; })[0]; if (!b) return;
+      lqSet(b, a.a); if (a.d && $("#ld_" + id)) $("#ld_" + id).value = a.d;
+    });
+    var n = $("#lKeep"); if (n) { n.textContent = "Ihre Angaben aus dem Formular vom " + fmtDate(prev.createdAt) + " sind schon eingetragen. Bitte prüfen Sie sie und beantworten Sie die offenen Fragen."; n.classList.remove("hidden"); }
+  }
+  function laserStep1Err() {
+    var open = C.laser.questions.filter(function (q) { return !S.consent.la[q.id]; })[0];
+    if (open) { var qe = $("#lq_" + open.id); if (qe) { qe.classList.add("missing"); qe.scrollIntoView({ block: "center" }); } return "Bitte beantworten Sie alle Fragen (Frage " + (C.laser.questions.indexOf(open) + 1) + ")."; }
+    var areas = selectedChips('[data-a="toggleCArea"]');
+    if (!areas.length) return "Bitte wählen Sie mindestens eine Körperstelle.";
+    if (areas.indexOf("Sonstiges") >= 0 && !fieldVal("#cOther").trim()) return "Bitte geben Sie bei Sonstiges die Körperstelle an.";
+    return "";
+  }
+  function laserDone() {
+    var e = laserStep1Err(); $("#lErr1").textContent = e; if (e) return;
+    S.consent.locked = true;
+    $all("#lStep1 .q button,#lStep1 .chips button,#lStep1 textarea,#cOther").forEach(function (x) { x.disabled = true; });
+    $("#lDoneBtn").classList.add("hidden"); $("#lGate").classList.remove("hidden"); $("#lGate").scrollIntoView({ block: "center" });
+  }
+  function laserUnlock() {
+    var pn = $("#lPin"); if (!pn || pn.value !== settings().pin) { toast("Falsche PIN"); if (pn) pn.value = ""; return; }
+    var la = S.consent.la, Q = C.laser.questions, yes = Q.filter(function (q) { return !q.opts && la[q.id] === "j"; });
+    function det(id) { return la[id] === "j" ? fieldVal("#ld_" + id).trim() : ""; }
+    $("#lSum").className = yes.length ? "warnbox" : "note";
+    $("#lSum").innerHTML = '<b>Angaben der Kundin:</b> ' + esc(selectedChips('[data-a="toggleCArea"]').join(", ")) + ' · Haare ' + esc(la.l3) + ' · ' + esc(la.l4) +
+      '<br><b>Ja-Antworten:</b> ' + (yes.length ? yes.map(function (q) { var d = det(q.id); return esc(q.s) + (d ? " (" + esc(d) + ")" : ""); }).join(" · ") : "keine");
+    var fi = (findQ(C.laser, "l4").opts || []).indexOf(la.l4); if (fi >= 0) $("#lFitz").value = ["I", "II", "III", "IV", "V", "VI"][fi];   // Vorschlag aus der Antwort, die Behandlerin prüft an der Haut
+    var sp = [det("l8") ? "Tätowierung / PMU: " + det("l8") : (la.l8 === "j" ? "Tätowierung / PMU" : ""), det("l9") ? "Pigmentflecken: " + det("l9") : (la.l9 === "j" ? "Muttermale / Pigmentflecken" : "")].filter(Boolean).join("; ");
+    if (sp) $("#lSpare").value = sp;
+    document.body.classList.remove("handover");
+    $("#lGate").classList.add("hidden"); $("#lStep2").classList.remove("hidden"); $("#lStep2").scrollIntoView({ block: "start" });
+  }
+  function laserRead() {
+    var la = S.consent.la || {}, ans = {};
+    C.laser.questions.forEach(function (q) { var v = la[q.id]; if (v) ans[q.id] = q.opts ? { a: v } : { a: v, d: v === "j" ? fieldVal("#ld_" + q.id).trim() : "" }; });
+    return { answers: ans, fitz: fieldVal("#lFitz"), hair: fieldVal("#lHair"), spare: fieldVal("#lSpare").trim(), device: fieldVal("#lDev").trim(), nm: fieldVal("#lNm").trim(), sessions: fieldVal("#lSess").trim(), interval: fieldVal("#lInt").trim(),
+      test: fieldVal("#lTest").trim(), med: fieldVal("#lMed"), medNote: fieldVal("#lMedNote").trim(), nisv: fieldVal("#lNisv").trim(), topics: $all("[data-topic]").every(function (x) { return x.checked; }) };
+  }
+  function laserDocHtml(d) {
+    var l = d.laser || {};
+    return '<dt>Behandlung</dt><dd>Laser-Haarentfernung: ' + esc((d.areas || []).join(", ")) + (d.other ? " (" + esc(d.other) + ")" : "") + '</dd><dt>Hauttyp</dt><dd>Fitzpatrick ' + esc(l.fitz || "") + (l.hair ? ", Haare " + esc(l.hair) : "") + '</dd>' +
+      '<dt>Ausgespart</dt><dd>' + esc(l.spare || "nichts angegeben") + '</dd><dt>Gerät</dt><dd>' + esc(l.device || "") + (l.nm ? ", " + esc(l.nm) + " nm" : "") + '</dd>' +
+      '<dt>Behandlungsplan</dt><dd>voraussichtlich ' + esc(l.sessions || "") + ' Sitzungen im Abstand von ' + esc(l.interval || "") + ' Wochen</dd>' + (l.test ? '<dt>Probeimpulse</dt><dd>' + esc(l.test) + '</dd>' : "") +
+      '<dt>Kosten</dt><dd>' + esc(d.cost || "") + ' € pro Sitzung</dd><dt>Ärztliche Abklärung</dt><dd>' + esc(l.med || "") + (l.medNote ? ": " + esc(l.medNote) : "") + '</dd>' +
+      '<dt>Beraten von</dt><dd>' + esc(d.behandler) + ' (Fachkunde NiSV, Nachweis vom ' + esc(l.nisv || "") + ')</dd><dt>Besprochen</dt><dd>' + (l.topics ? esc(C.laser.topics.join("; ")) : "nicht bestätigt") + '</dd>';
+  }
+  function laserAnswersHtml(d) {
+    var ans = (d.laser && d.laser.answers) || {};
+    return '<p><b>Zusatzfragen zur Laserbehandlung:</b></p><dl class="meta">' + C.laser.questions.map(function (q) {
+      var a = ans[q.id] || {};
+      return '<dt>' + esc(q.s) + '</dt><dd>' + (q.opts ? esc(a.a || "") : (a.a === "j" ? "<b>Ja</b>" + (a.d ? ": " + esc(a.d) : "") : a.a === "n" ? "Nein" : "")) + '</dd>';
+    }).join("") + '</dl>';
+  }
+  function consentModal(pid, type) {
     var p = patient(pid); if (!p) return;
-    var an = latestAnamnesis(pid), yes = yesQs(an), lang = LANGS.indexOf(p.lang) >= 0 ? p.lang : "de";
+    type = type === "laser" && C.laser ? "laser" : "filler";
+    var an = latestAnamnesis(pid), yes = yesQs(an), lang = type === "laser" ? "de" : (LANGS.indexOf(p.lang) >= 0 ? p.lang : "de");
     var hasHard = yes.some(function (q) { return HARD.indexOf(q.id) >= 0; });
-    S.consent = { pid: pid, lang: lang, talkConfirmedAt: null };
+    S.consent = { pid: pid, lang: lang, type: type, la: {}, talkConfirmedAt: null };
     modal(mHead("Aufklärung und Einwilligung") + '<div class="modalBody">' +
-      '<div class="postHead">' + avatarHtml(p, "md") + '<div><div class="who">' + esc(fullName(p)) + '</div><div class="when">Hyaluron-Filler · Gesicht und Lippen' + (lang !== "de" ? " · Sprache der Patientin: " + LANG_DE[lang] : "") + '</div></div></div>' +
-      '<div id="partC">' +
+      '<div class="postHead">' + avatarHtml(p, "md") + '<div><div class="who">' + esc(fullName(p)) + '</div><div class="when">' + (type === "laser" ? esc(C.laser.sub) : "Hyaluron-Filler · Gesicht und Lippen") + (lang !== "de" ? " · Sprache der Patientin: " + LANG_DE[lang] : "") + '</div></div></div>' +
+      (C.laser ? '<div class="seg cTypeSeg"><button class="' + (type === "filler" ? "on" : "") + '" data-a="cType" data-v="filler" data-id="' + pid + '">Hyaluron-Filler</button><button class="' + (type === "laser" ? "on" : "") + '" data-a="cType" data-v="laser" data-id="' + pid + '">Laser-Haarentfernung</button></div>' : "") +
+      '<div id="partC">' + (type === "laser" ? laserStep1Html() + '<div id="lStep2" class="hidden">' : "") +
       (an ? '<div class="' + (yes.length ? "warnbox" : "note") + '"><b>Gesundheitsfragebogen vom ' + fmtDT(an.createdAt) + ':</b> ' + (yes.length ? yes.map(function (q) { var ad = ansDetail(an.answers[q.id]); return esc(shortQ(q)) + (ad ? " (" + esc(ad) + ")" : ""); }).join(" · ") : "keine Auffälligkeiten") + (an.questions ? '<br><b>Fragen:</b> ' + esc(an.questions) : "") + '</div>' : '<div class="warnbox">Kein Gesundheitsfragebogen vorhanden. Bitte zuerst den Fragebogen am Tablet ausfüllen lassen.</div>') +
       yes.map(function (q) {
         var ad = ansDetail(an.answers[q.id]), hard = HARD.indexOf(q.id) >= 0;
         return '<label class="check"><input type="checkbox" data-ack="' + q.id + '"><span><b' + (hard ? ' style="color:var(--red)"' : "") + '>' + esc(shortQ(q)) + '</b>' + (ad ? ": " + esc(ad) : "") + ' besprochen' + (hard ? '<br><span style="color:var(--red)">Gegenanzeige laut Patienteninformation: Behandlung in der Regel nicht möglich oder verschieben</span>' : "") + '</span></label>';
       }).join("") +
       (hasHard ? '<label class="f req" for="cHardReason">Begründung, warum trotzdem behandelt wird</label><textarea class="i" id="cHardReason"></textarea>' : "") +
+      (type === "laser" ? laserPartHtml(pid, an) :
       '<h3 style="margin-top:18px">C. Von der Behandlerin auszufüllen</h3>' +
       '<label class="f req">Geplante Behandlung</label><div class="chips">' + C.treatments.map(function (t) { return '<button class="chip" data-a="toggleCArea" data-v="' + esc(t) + '" data-on="0">' + esc(t) + '</button>'; }).join("") + '</div>' +
       '<input class="i" id="cOther" placeholder="Sonstiges: bitte angeben" style="margin-top:6px">' +
@@ -2365,15 +2589,15 @@
       '<div class="row"><div><label class="f req" for="cCost">Voraussichtliche Kosten (€)</label><input class="i" id="cCost" inputmode="decimal"></div><div><label class="f req" for="cBy">Aufklärung durch</label><input class="i" id="cBy" value="' + esc(settings().practitioner) + '"></div></div>' +
       '<label class="f req" for="cNotes">Inhalt des Aufklärungsgesprächs</label><textarea class="i" id="cNotes" placeholder="Besprochene Risiken, Alternativen, Besonderheiten aus dem Fragebogen, Fragen der Patientin und Antworten, Hinweis auf Bedenkzeit"></textarea>' +
       '<label class="check"><input type="checkbox" id="cTalk"><span>Aufklärungsgespräch persönlich geführt (Dauer ca. <input class="i" id="cMin" inputmode="numeric" style="width:70px;display:inline-block;padding:4px 8px"> Min.)</span></label>' +
-      '<label class="check"><input type="checkbox" id="cContra"><span>Gesundheitsfragebogen' + (an ? " vom " + fmtDT(an.createdAt) : "") + ' geprüft, Gegenanzeigen ausgeschlossen</span></label>' +
+      '<label class="check"><input type="checkbox" id="cContra"><span>Gesundheitsfragebogen' + (an ? " vom " + fmtDT(an.createdAt) : "") + ' geprüft, Gegenanzeigen ausgeschlossen</span></label>') +
       '<div class="err" id="cErrC"></div>' +
-      '<button class="btn primary big" data-a="toPartD" style="width:100%;justify-content:center;margin-top:8px">Aufklärungsgespräch abgeschlossen: weiter zur Unterschrift</button>' +
+      '<button class="btn primary big" data-a="toPartD" style="width:100%;justify-content:center;margin-top:8px">Aufklärungsgespräch abgeschlossen: weiter zur Unterschrift</button>' + (type === "laser" ? '</div>' : "") +
       '</div>' +
       '<div id="partD" class="hidden" lang="' + lang + '">' +
       '<h3 style="margin-top:18px">' + esc(TL(lang, "consentHeading")) + '</h3>' +
       '<div class="note" id="cSummary"></div>' +
       '<label class="check"><input type="checkbox" id="cRefuse"><span><b>' + esc(TL(lang, "consentRefuseCheck")) + '</b></span></label>' +
-      '<div class="note" id="cText">' + consentTextHtml(lang, false) + '</div>' +
+      '<div class="note" id="cText">' + consentTextHtml(lang, false, type) + '</div>' +
       '<p><b>' + esc(TL(lang, "consentSignAfterTalk")) + '</b></p>' +
       '<label class="f">' + esc(TL(lang, "consentSigPatientLabel")) + '</label><div class="sigwrap line"><canvas class="sig" id="sigCP"></canvas><button class="btn sigclear" data-a="padClear" data-v="cp">' + esc(TL(lang, "clear")) + '</button><span class="sighint">' + esc(TL(lang, "consentSigPatientHint")) + '</span></div>' +
       '<label class="f" lang="de">Unterschrift Behandlerin / Behandler</label><div class="sigwrap line"><canvas class="sig" id="sigCB"></canvas><button class="btn sigclear" data-a="padClear" data-v="cb">Löschen</button><span class="sighint">Behandlerin / Behandler</span></div>' +
@@ -2382,17 +2606,31 @@
       '<div class="err" id="cErr"></div></div>' +
       '<div class="modalFoot"><span class="hoOnly"><input type="password" inputmode="numeric" maxlength="4" id="hoPin" placeholder="PIN" class="i" autocomplete="off"><button class="btn" data-a="hoCancel">Abbrechen</button></span>' +
       '<button class="btn" data-a="closeModal">Abbrechen</button><button class="btn primary hidden" id="cSave" data-a="saveConsent">Unterschrieben speichern</button></div>', true);
-    S.pads = { face: new Pad($("#faceC"), { bg: faceBg, color: "#c0262d", width: 3.5 }) };
+    S.pads = type === "laser" ? {} : { face: new Pad($("#faceC"), { bg: faceBg, color: "#c0262d", width: 3.5 }) };
+    if (type === "laser") { document.body.classList.add("handover"); laserPrefill(pid); }   // Tablet geht sofort an die Kundin
   }
   function validateC() {
     if (!latestAnamnesis(S.consent.pid)) return "Bitte zuerst den Gesundheitsfragebogen ausfüllen lassen.";
     var areas = selectedChips('[data-a="toggleCArea"]');
     if (!areas.length) return "Bitte geplante Behandlung wählen.";
     if (areas.indexOf("Sonstiges") >= 0 && !$("#cOther").value.trim()) return "Bitte Sonstiges angeben.";
+    if (S.consent.type === "laser") {
+      var open = C.laser.questions.filter(function (q) { return !S.consent.la[q.id]; })[0];
+      if (open) { var qe = $("#lq_" + open.id); if (qe) qe.classList.add("missing"); return "Bitte alle Zusatzfragen beantworten (Frage " + (C.laser.questions.indexOf(open) + 1) + ")."; }
+      var lr = laserRead();
+      if (!lr.fitz) return "Bitte den Hauttyp wählen.";
+      if (!lr.device) return "Bitte Gerät und Handstück angeben.";
+      if (!/^\d+$/.test(lr.sessions) || !lr.interval) return "Bitte Zahl der Sitzungen und Abstand angeben.";
+      if (!$("#cCost").value.trim()) return "Bitte die Kosten pro Sitzung angeben.";
+      if (!lr.med) return "Bitte angeben, ob eine ärztliche Abklärung nötig ist.";
+      if (lr.med !== "nicht nötig" && !lr.medNote) return "Bitte zur ärztlichen Abklärung Grund oder Datum angeben.";
+      if (!$("#cBy").value.trim() || !lr.nisv) return "Bitte angeben, wer beraten hat und von wann der Fachkundenachweis ist.";
+      if (!lr.topics) return "Bitte alle besprochenen Punkte bestätigen.";
+    } else
     if (!$("#cTech").value) return "Bitte Technik wählen.";
     if (!$("#cCost").value.trim()) return "Bitte voraussichtliche Kosten angeben (§ 630c BGB).";
     if (!$("#cBy").value.trim()) return "Bitte angeben, wer aufgeklärt hat.";
-    if (!$("#cNotes").value.trim()) return "Bitte den Inhalt des Aufklärungsgesprächs notieren.";
+    if (S.consent.type !== "laser" && !$("#cNotes").value.trim()) return "Bitte den Inhalt des Aufklärungsgesprächs notieren.";
     if (!$("#cTalk").checked) return "Bitte bestätigen, dass das Gespräch persönlich geführt wurde.";
     if (!/^\d+$/.test($("#cMin").value.trim())) return "Bitte Dauer des Gesprächs in Minuten angeben.";
     if ($all("[data-ack]").some(function (x) { return !x.checked; })) return "Bitte jede Ja-Antwort aus dem Fragebogen als besprochen bestätigen.";
@@ -2405,11 +2643,12 @@
     if (cErr) { $("#cErrC").textContent = cErr; $("#cErrC").scrollIntoView({ block: "center" }); return; }
     var lang = S.consent.lang, now = Date.now();
     $all("#partC input,#partC select,#partC textarea,#partC button").forEach(function (x) { x.disabled = true; });
-    $("#faceC").style.pointerEvents = "none";
+    if ($("#faceC")) $("#faceC").style.pointerEvents = "none";
     S.consent.talkConfirmedAt = now;
     var areas = selectedChips('[data-a="toggleCArea"]'), other = $("#cOther").value.trim();
     $("#cSummary").innerHTML = '<b>' + esc(TL(lang, "consentPlanned")) + ':</b> ' + esc(areas.join(", ") + (other ? " (" + other + ")" : "")) +
-      '<br><b>' + esc(TL(lang, "consentCost")) + ':</b> ' + esc($("#cCost").value.trim()) + ' €. ' + esc(TL(lang, "consentCostSelf"));
+      (S.consent.type === "laser" ? '<br><b>Behandlungsplan:</b> voraussichtlich ' + esc(fieldVal("#lSess")) + ' Sitzungen im Abstand von ' + esc(fieldVal("#lInt")) + ' Wochen mit ' + esc(fieldVal("#lDev")) : "") +
+      '<br><b>' + esc(TL(lang, "consentCost")) + ':</b> ' + esc($("#cCost").value.trim()) + ' €' + (S.consent.type === "laser" ? " pro Sitzung" : "") + '. ' + esc(TL(lang, "consentCostSelf"));
     $("#cDate").textContent = (C.practice.city ? C.practice.city + ", " : "") + fmtDTL(now, lang);
     $("#cErrC").textContent = ""; $("#cErr").textContent = "";
     $("#partD").classList.remove("hidden"); $("#cSave").classList.remove("hidden");
@@ -2424,7 +2663,7 @@
     var shownLang = d.lang && d.lang !== "de" ? d.lang : null;
     return '<div class="postHead">' + avatarHtml(p, "md") + '<div><div class="who">' + esc(fullName(p)) + '</div><div class="when">' + fmtDT(d.createdAt) + ' · Textversion ' + esc(d.contentVersion) + (shownLang ? " · Sprache der Patientin: " + LANG_DE[shownLang] : "") + '</div></div></div>' +
       (d.refused ? '<div class="warnbox"><b>Ablehnung:</b> ' + esc(rText) + '</div>' : "") +
-      '<dl class="meta"><dt>Behandlung</dt><dd>' + esc((d.areas || []).join(", ")) + (d.other ? " (" + esc(d.other) + ")" : "") + '</dd><dt>Produkt</dt><dd>' + esc(d.product || "") + (d.amount ? ", " + esc(d.amount) + " ml" : "") + '</dd><dt>Technik</dt><dd>' + esc(d.tech || "") + '</dd><dt>Kosten</dt><dd>' + esc(d.cost || "") + ' €</dd><dt>Aufgeklärt von</dt><dd>' + esc(d.behandler) + '</dd>' +
+      '<dl class="meta">' + (d.type === "laser" ? laserDocHtml(d) : '<dt>Behandlung</dt><dd>' + esc((d.areas || []).join(", ")) + (d.other ? " (" + esc(d.other) + ")" : "") + '</dd><dt>Produkt</dt><dd>' + esc(d.product || "") + (d.amount ? ", " + esc(d.amount) + " ml" : "") + '</dd><dt>Technik</dt><dd>' + esc(d.tech || "") + '</dd><dt>Kosten</dt><dd>' + esc(d.cost || "") + ' €</dd><dt>Aufgeklärt von</dt><dd>' + esc(d.behandler) + '</dd>') +
       '<dt>Gespräch</dt><dd>' + (d.talk ? "persönlich geführt" + (d.minutes ? ", ca. " + esc(d.minutes) + " Min." : "") : "nicht bestätigt") + '</dd>' +
       (d.talkConfirmedAt ? '<dt>Gespräch abgeschlossen</dt><dd>' + fmtDT(d.talkConfirmedAt) + '</dd>' : "") +
       '<dt>Unterschrift</dt><dd>' + esc(d.city ? d.city + ", " : "") + fmtDT(d.createdAt) + '</dd>' +
@@ -2432,7 +2671,7 @@
       (d.acks ? '<dt>Ja-Antworten besprochen</dt><dd>' + esc(d.acks.map(function (id) { return shortQ({ id: id }); }).join(", ") || "keine") + '</dd>' : "") +
       (d.hardReason ? '<dt>Begründung Gegenanzeige</dt><dd>' + esc(d.hardReason) + '</dd>' : "") +
       '<dt>Gegenanzeigen</dt><dd>' + (d.contra ? "ausgeschlossen" : "nicht bestätigt") + '</dd></dl>' +
-      '<p style="white-space:pre-wrap"><b>Gesprächsinhalt:</b> ' + esc(d.notes || "") + '</p>' +
+      '<p style="white-space:pre-wrap"><b>Gesprächsinhalt:</b> ' + esc(d.notes || "") + '</p>' + (d.type === "laser" ? laserAnswersHtml(d) : "") +
       (d.face ? '<img src="' + d.face + '" alt="" style="width:100%;max-width:520px;border:1px solid var(--line);border-radius:8px">' : "") +
       (!d.refused ? '<div class="note">' + cText.map(esc).join("<br>") + '</div>' : "") +
       (shownLang ? '<div class="deBinding">Der Patientin angezeigt (' + LANG_DE[shownLang] + '):<br>' + (d.refused ? esc(d.refusalTextShown || "") : (d.consentTextShown || []).map(esc).join("<br>")) + '</div>' : "") +
@@ -2454,10 +2693,10 @@
   function printCopy(id) {
     var d = docById(id); if (!d) return;
     var p = patient(d.patientId) || {}, lang = d.lang && d.lang !== "de" ? d.lang : null;
-    var h = printLogo() + '<h1>' + (d.refused ? "Ablehnung" : "Aufklärung und Einwilligung") + ': Hyaluron-Filler</h1><p>' + practiceLine() + '</p><p>Abschrift für ' + esc(fullName(p)) + (p.dob ? ", geb. " + fmtDate(p.dob) : "") + '</p>' +
+    var h = printLogo() + '<h1>' + (d.refused ? "Ablehnung" : "Aufklärung und Einwilligung") + ': ' + (d.type === "laser" ? "Laser-Haarentfernung" : "Hyaluron-Filler") + '</h1><p>' + practiceLine() + '</p><p>Abschrift für ' + esc(fullName(p)) + (p.dob ? ", geb. " + fmtDate(p.dob) : "") + '</p>' +
       stripAvatars(consentDocHtml(d)) +
-      '<h2 class="pb">Patienteninformation</h2>' + fillerInfo("de") +
-      (lang ? '<h2 class="pb">' + esc(TL(lang, "stepTitles").info) + '</h2>' + fillerInfo(lang) : "");
+      '<h2 class="pb">' + (d.type === "laser" ? "Information zur Laser-Haarentfernung" : "Patienteninformation") + '</h2>' + (d.type === "laser" ? laserInfo() : fillerInfo("de")) +
+      (lang && d.type !== "laser" ? '<h2 class="pb">' + esc(TL(lang, "stepTitles").info) + '</h2>' + fillerInfo(lang) : "");
     DB.put({ id: uid(), kind: "log", type: "copy", patientId: d.patientId, createdAt: Date.now(), text: "Abschrift der " + (d.refused ? "Ablehnung" : "Einwilligung") + " vom " + fmtDT(d.createdAt) + " zum Drucken oder Teilen geöffnet" }).catch(function () { /* Protokoll optional */ });
     doPrint(h);
   }
@@ -2575,7 +2814,208 @@
       pids[k] = pid;
     });
     ps = ps.concat(demoAppointments(pids, now));
+    if (!kind("stock").length) ps = ps.concat(demoStock().map(DB.put));
+    if (!kind("lead").length) ps = ps.concat(demoLeads(now).map(DB.put));
     return Promise.all(ps);
+  }
+
+  // ---------------------------------------------------------------- LAGER (Sollbestand, Verbrauch bei Behandlung, Nachbestellung per E-Mail)
+  // stock: { name, unit, qty, min, supplier, email, artNr, lot, exp }   order: { stockId, name, qty, supplier, email, status: offen | bestellt | geliefert }
+  function reorderNeed(min, qty, onOrder) { return Math.max(0, (+min || 0) - (+qty || 0) - (+onOrder || 0)); }
+  console.assert(reorderNeed(3, 2, 0) === 1 && reorderNeed(3, 2, 1) === 0 && reorderNeed(3, 5, 0) === 0 && reorderNeed(3, 0, 1) === 2, "reorderNeed");
+  function stockItems() { return kind("stock").sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); }); }
+  function stockByName(n) { n = normName(n); return n ? kind("stock").find(function (s) { return normName(s.name) === n; }) : null; }
+  function ordersOpen(sid) { return kind("order").filter(function (o) { return o.status !== "geliefert" && (!sid || o.stockId === sid); }); }
+  function stockOnOrder(sid) { return ordersOpen(sid).reduce(function (n, o) { return n + (+o.qty || 0); }, 0); }
+  function ordersToSend() { return kind("order").filter(function (o) { return o.status === "offen"; }).length; }
+  function stockReorder(s) {
+    var need = reorderNeed(s.min, s.qty, stockOnOrder(s.id));
+    if (!need) return Promise.resolve(null);
+    var o = { id: uid(), kind: "order", stockId: s.id, name: s.name, unit: s.unit || "Stück", qty: need, supplier: s.supplier || "", email: s.email || "", artNr: s.artNr || "", createdAt: Date.now(), status: "offen" };
+    if (s.demo) o.demo = true;
+    return DB.put(o);
+  }
+  // Bestand ändern (n < 0 = Verbrauch) und bei Bedarf die Nachbestellung anlegen. Ergebnis: { s, order }.
+  function stockChange(s, n) {
+    var ns = Object.assign({}, s, { qty: Math.max(0, (+s.qty || 0) + n), updatedAt: Date.now() });
+    return DB.put(ns).then(function () { return stockReorder(ns); }).then(function (o) { return { s: ns, order: o }; });
+  }
+  function stockMsg(r) { return r.s.name + ": " + r.s.qty + " von " + (+r.s.min || 0) + (r.order ? ", " + r.order.qty + " " + (r.s.unit || "Stück") + " zum Nachbestellen vorgemerkt" : ""); }
+  function orderMailto(o) {
+    var pr = C.practice, body = "Guten Tag,\n\nbitte liefern Sie uns:\n\n" + o.qty + " x " + o.name + (o.artNr ? " (Art.-Nr. " + o.artNr + ")" : "") + "\n\nLieferadresse:\n" + pr.name + "\n" + pr.address + "\n\nVielen Dank\n" + settings().practitioner;
+    return "mailto:" + encodeURIComponent(o.email) + "?subject=" + encodeURIComponent("Bestellung " + pr.name + ": " + o.qty + " x " + o.name) + "&body=" + encodeURIComponent(body);
+  }
+  function stockStatus(s) {
+    var on = stockOnOrder(s.id);
+    if ((+s.qty || 0) >= (+s.min || 0)) return '<span class="chip green">Bestand passt</span>';
+    return on ? '<span class="chip">Nachbestellung ' + on + '</span>' : '<span class="chip red">Unter Soll</span>';
+  }
+  function stockView() {
+    var items = stockItems(), open = ordersOpen().sort(function (a, b) { return b.createdAt - a.createdAt; });
+    var done = kind("order").filter(function (o) { return o.status === "geliefert"; }).sort(function (a, b) { return (b.deliveredAt || 0) - (a.deliveredAt || 0); }).slice(0, 5);
+    var head = '<div class="card"><div class="xHead"><h3>Lager</h3><button class="btn primary" data-a="stkEdit">' + I.plus + 'Produkt</button></div>' +
+      '<p class="stepSub">Für jedes Produkt einen Sollbestand festlegen. Jede Behandlung mit diesem Produkt bucht ab. Fällt der Bestand unter das Soll, steht die Nachbestellung beim Lieferanten sofort bereit.</p>';
+    if (!items.length) return head + emptyState(I.box, "Noch keine Produkte", "Legen Sie das erste Produkt mit Sollbestand und Lieferant an.", "", true) + '</div>';
+    var rows = items.map(function (s) {
+      return '<div class="xRow"><button class="xMain" data-a="stkEdit" data-id="' + s.id + '"><b>' + esc(s.name) + '</b><small>' + esc([s.supplier, s.lot ? "LOT " + s.lot : "", s.exp ? "haltbar bis " + fmtIso(s.exp) : ""].filter(Boolean).join(" · ") || "Kein Lieferant hinterlegt") + '</small></button>' +
+        stockStatus(s) + '<span class="xQty"><button class="iconbtn" data-a="stkAdj" data-id="' + s.id + '" data-v="-1" aria-label="Eins weniger">−</button><span><b>' + (+s.qty || 0) + '</b><small>Soll ' + (+s.min || 0) + '</small></span><button class="iconbtn" data-a="stkAdj" data-id="' + s.id + '" data-v="1" aria-label="Eins mehr">+</button></span></div>';
+    }).join("");
+    var ord = '<div class="card"><h3>Bestellungen</h3>' + (open.length ? open.map(function (o) {
+      return '<div class="xRow"><span class="xMain"><b>' + o.qty + ' × ' + esc(o.name) + '</b><small>' + esc(o.supplier || "Lieferant fehlt") + (o.email ? " · " + esc(o.email) : "") + " · " + (o.status === "bestellt" ? "bestellt " + rel(o.sentAt || o.createdAt) : "vorgemerkt " + rel(o.createdAt)) + '</small></span>' +
+        (o.status === "offen" ? '<button class="btn primary" data-a="stkMail" data-id="' + o.id + '">Bestellung senden</button>' : '<span class="chip">Bestellt</span>') +
+        '<button class="btn" data-a="stkDeliver" data-id="' + o.id + '">Geliefert</button></div>';
+    }).join("") : '<p class="stepSub">Keine offenen Bestellungen. Alle Produkte liegen im Soll oder sind unterwegs.</p>') +
+      (done.length ? '<div class="sectiontitle">Zuletzt geliefert</div>' + done.map(function (o) { return '<div class="xRow"><span class="xMain"><b>' + o.qty + ' × ' + esc(o.name) + '</b><small>' + fmtDate(o.deliveredAt || o.createdAt) + (o.lot ? " · LOT " + esc(o.lot) : "") + '</small></span></div>'; }).join("") : "") + '</div>';
+    return head + rows + '</div>' + ord;
+  }
+  function stockModal(id) {
+    var s = id ? docById(id) : null; s = s && s.kind === "stock" ? s : {};
+    modal(mHead(s.id ? "Produkt bearbeiten" : "Neues Produkt") + '<div class="modalBody">' +
+      '<label class="f req" for="skName">Produkt</label><input class="i" id="skName" value="' + esc(s.name || "") + '" placeholder="z. B. Juvederm Volbella 1 ml" autocomplete="off">' +
+      '<div class="row3"><div><label class="f" for="skUnit">Einheit</label><input class="i" id="skUnit" value="' + esc(s.unit || "Stück") + '"></div><div><label class="f req" for="skQty">Bestand</label><input class="i" id="skQty" inputmode="numeric" value="' + (s.id ? +s.qty || 0 : "") + '"></div><div><label class="f req" for="skMin">Sollbestand</label><input class="i" id="skMin" inputmode="numeric" value="' + (s.id ? +s.min || 0 : "") + '"></div></div>' +
+      '<div class="row"><div><label class="f" for="skSup">Lieferant</label><input class="i" id="skSup" value="' + esc(s.supplier || "") + '" autocomplete="off"></div><div><label class="f" for="skMail">E-Mail für Bestellungen</label><input class="i" id="skMail" type="email" value="' + esc(s.email || "") + '" autocomplete="off" autocapitalize="off"></div></div>' +
+      '<div class="row3"><div><label class="f" for="skArt">Artikelnummer</label><input class="i" id="skArt" value="' + esc(s.artNr || "") + '" autocomplete="off"></div><div><label class="f" for="skLot">Charge (LOT)</label><input class="i" id="skLot" value="' + esc(s.lot || "") + '" autocomplete="off" autocapitalize="characters"></div><div><label class="f" for="skExp">Haltbar bis</label><input class="i" id="skExp" type="date" value="' + esc(s.exp || "") + '"></div></div>' +
+      '<div class="err" id="skErr"></div></div><div class="modalFoot"><button class="btn" data-a="closeModal">Abbrechen</button><button class="btn primary" data-a="stkSave" data-id="' + (s.id || "") + '">Speichern</button></div>');
+  }
+  function stockSave(id) {
+    var old = id ? docById(id) : null, name = fieldVal("#skName").replace(/\s+/g, " ").trim(), qty = parseInt(fieldVal("#skQty"), 10), min = parseInt(fieldVal("#skMin"), 10);
+    function fail(m) { var e = $("#skErr"); if (e) e.textContent = m; }
+    if (!name) return fail("Bitte den Produktnamen eingeben.");
+    if (!(qty >= 0) || !(min >= 0)) return fail("Bitte Bestand und Sollbestand als Zahl eingeben.");
+    var dup = stockByName(name); if (dup && dup.id !== id) return fail("Dieses Produkt gibt es im Lager schon.");
+    var s = Object.assign({ id: uid(), kind: "stock", createdAt: Date.now() }, old || {}, { name: name, unit: fieldVal("#skUnit").trim() || "Stück", qty: qty, min: min, supplier: fieldVal("#skSup").trim(), email: fieldVal("#skMail").trim(),
+      artNr: fieldVal("#skArt").trim(), lot: fieldVal("#skLot").trim(), exp: fieldVal("#skExp").slice(0, 10), updatedAt: Date.now() });
+    DB.put(s).then(function () { return stockReorder(s); }).then(function (o) { closeModal(); render(); toast(o ? stockMsg({ s: s, order: o }) : "Gespeichert"); })
+      .catch(function (er) { fail("Speichern fehlgeschlagen. " + errMsg(er)); });
+  }
+  function stockDeliverModal(id) {
+    var o = docById(id); if (!o || o.kind !== "order") return;
+    modal(mHead("Lieferung: " + o.qty + " × " + esc(o.name)) + '<div class="modalBody"><p class="stepSub">Die Menge wird dem Bestand gutgeschrieben. Die Charge wird bei der nächsten Behandlung mit diesem Produkt vorgeschlagen.</p>' +
+      '<div class="row"><div><label class="f" for="dlLot">Charge (LOT)</label><input class="i" id="dlLot" autocomplete="off" autocapitalize="characters"></div><div><label class="f" for="dlExp">Haltbar bis</label><input class="i" id="dlExp" type="date"></div></div></div>' +
+      '<div class="modalFoot"><button class="btn" data-a="closeModal">Abbrechen</button><button class="btn primary" data-a="stkDelivered" data-id="' + o.id + '">Lieferung buchen</button></div>');
+  }
+  function stockDelivered(id) {
+    var o = docById(id), s = o && docById(o.stockId), lot = fieldVal("#dlLot").trim(), exp = fieldVal("#dlExp").slice(0, 10), ps = [];
+    if (!o) return;
+    ps.push(DB.put(Object.assign({}, o, { status: "geliefert", deliveredAt: Date.now(), lot: lot })));
+    if (s) ps.push(DB.put(Object.assign({}, s, { qty: (+s.qty || 0) + (+o.qty || 0), lot: lot || s.lot || "", exp: exp || s.exp || "", updatedAt: Date.now() })));
+    Promise.all(ps).then(function () { closeModal(); render(); toast("Lieferung gebucht"); }).catch(function (er) { toast("Speichern fehlgeschlagen. " + errMsg(er)); });
+  }
+  // Hinweis im Behandlungsfenster: Bestand des gewählten Produkts, Charge vorschlagen
+  function stockHintPaint() {
+    var box = $("#tStock"), s = stockByName(fieldVal("#tProd")); if (!box) return;
+    if (!s) { box.innerHTML = ""; return; }
+    var lot = $("#tLot"); if (lot && !lot.value && s.lot) lot.value = s.lot;
+    box.innerHTML = 'Lager: <b>' + (+s.qty || 0) + ' ' + esc(s.unit || "Stück") + '</b> (Soll ' + (+s.min || 0) + '). Beim Speichern abbuchen: <input class="i" id="tUse" inputmode="numeric" value="1" aria-label="Verbrauch"> ' + esc(s.unit || "Stück");
+  }
+  function demoStock() {
+    return [["Juvederm Volbella 1 ml", 3, 3, "LOT-V24081", 300], ["Juvederm Voluma 1 ml", 2, 2, "LOT-M24113", 420], ["Skinbooster Profhilo 2 ml", 2, 2, "LOT-P24077", 250], ["Kanülen 25G 50 mm", 40, 20, "", 0]].map(function (x, i) {
+      return { id: uid() + i, kind: "stock", demo: true, createdAt: Date.now(), name: x[0], unit: "Stück", qty: x[1], min: x[2], supplier: "Beispiel Medizinbedarf", email: "bestellung@example.com", artNr: "A-" + (1040 + i), lot: x[3], exp: x[4] ? isoAddDays(isoDay(Date.now()), x[4]) : "" };
+    });
+  }
+
+  // ---------------------------------------------------------------- LEADS (Anfragen aus Anzeigen, kleines CRM)
+  // lead: { name, phone, email, ad, campaign, form, interest, note, status, apId, metaId, history: [{ at, text }] }
+  var LEAD_ST = ["neu", "nicht_erreicht", "kontaktiert", "termin", "zu_teuer", "kein_interesse", "bot"];
+  var LEAD_LBL = { neu: "Neu", nicht_erreicht: "Nicht erreicht", kontaktiert: "Kontaktiert", termin: "Termin vereinbart", zu_teuer: "Interessiert, zu teuer", kein_interesse: "Kein Interesse", bot: "Bot oder Fehlkontakt" };
+  var LEAD_CLS = { neu: "red", termin: "green" };
+  function leadsNew() { return kind("lead").filter(function (l) { return l.status === "neu"; }).length; }
+  function leadPut(l, text) { l = Object.assign({}, l, { updatedAt: Date.now(), history: (l.history || []).concat([{ at: Date.now(), text: text }]) }); return DB.put(l); }
+  function csvCells(line, sep) {
+    var out = [], cur = "", q = false;
+    for (var i = 0; i < line.length; i++) {
+      var c = line.charAt(i);
+      if (q) { if (c === '"' && line.charAt(i + 1) === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; }
+      else if (c === '"' && !cur) q = true; else if (c === sep) { out.push(cur); cur = ""; } else cur += c;
+    }
+    out.push(cur); return out;
+  }
+  // Export aus dem Meta-Leadcenter (Tab- oder Komma-getrennt). Spalten werden über die Kopfzeile gefunden.
+  function parseLeadsCsv(text) {
+    var lines = String(text || "").replace(/^\uFEFF/, "").split(/\r?\n/).filter(function (l) { return l.trim(); });
+    if (lines.length < 2) return [];
+    var sep = lines[0].indexOf("\t") >= 0 ? "\t" : lines[0].indexOf(";") >= 0 ? ";" : ",", head = csvCells(lines[0], sep).map(function (h) { return h.toLowerCase().trim(); });
+    function col(names) { for (var i = 0; i < names.length; i++) { var k = head.indexOf(names[i]); if (k >= 0) return k; } return -1; }
+    var cN = col(["full_name", "full name", "name", "vollständiger_name", "imię_i_nazwisko"]), cF = col(["first_name", "vorname"]), cL = col(["last_name", "nachname"]), cP = col(["phone_number", "phone", "telefonnummer", "telefon", "numer_telefonu"]),
+      cE = col(["email", "e-mail"]), cA = col(["ad_name"]), cC = col(["campaign_name"]), cFo = col(["form_name"]), cT = col(["created_time"]), cI = col(["id"]);
+    return lines.slice(1).map(function (l) {
+      var c = csvCells(l, sep), g = function (i) { return i >= 0 ? String(c[i] || "").trim() : ""; }, ts = Date.parse(g(cT));
+      return { name: g(cN) || (g(cF) + " " + g(cL)).trim(), phone: g(cP).replace(/^p:/, ""), email: g(cE), ad: g(cA), campaign: g(cC), form: g(cFo), metaId: g(cI).replace(/^l:/, ""), createdAt: isNaN(ts) ? Date.now() : ts };
+    }).filter(function (x) { return x.name || x.phone || x.email; });
+  }
+  console.assert((function () { var r = parseLeadsCsv('id\tcreated_time\tad_name\tfull_name\tphone_number\nl:1\t2026-12-01T10:00:00+01:00\tLippen "Dez"\tEva Test\tp:+4915100000\n'); return r.length === 1 && r[0].phone === "+4915100000" && r[0].ad === 'Lippen "Dez"' && r[0].metaId === "1"; })(), "parseLeadsCsv");
+  function importLeads(file) {
+    var fr = new FileReader();
+    fr.onload = function () {
+      var b = new Uint8Array(fr.result), enc = (b[0] === 0xFF && b[1] === 0xFE) ? "utf-16le" : "utf-8";   // Meta exportiert UTF-16
+      var have = {}; kind("lead").forEach(function (l) { if (l.metaId) have[l.metaId] = 1; });
+      var add = parseLeadsCsv(new TextDecoder(enc).decode(b)).filter(function (x) { return !x.metaId || !have[x.metaId]; });
+      Promise.all(add.map(function (x, i) { return DB.put(Object.assign({ id: uid() + i, kind: "lead", status: "neu", source: "Meta", history: [{ at: Date.now(), text: "Aus Meta-Export übernommen" }] }, x)); }))
+        .then(function () { toast(add.length ? plural(add.length, "neuer Lead", "neue Leads") + " übernommen" : "Keine neuen Leads in der Datei"); render(); })
+        .catch(function (er) { toast("Import fehlgeschlagen. " + errMsg(er)); });
+    };
+    fr.readAsArrayBuffer(file);
+  }
+  function leadAdStats(list) {
+    var m = {}; list.forEach(function (l) { var k = l.ad || "Ohne Anzeige"; m[k] = m[k] || { n: 0, t: 0 }; m[k].n++; if (l.status === "termin") m[k].t++; });
+    var keys = Object.keys(m).sort(function (a, b) { return m[b].n - m[a].n; });
+    if (!keys.length) return "";
+    return '<div class="card"><h3>Anzeigen</h3><dl class="meta xAds"><dt><b>Anzeige</b></dt><dd><b>Leads · Termine · Quote</b></dd>' + keys.map(function (k) {
+      return '<dt>' + esc(k) + '</dt><dd>' + m[k].n + ' · ' + m[k].t + ' · <b>' + Math.round(m[k].t / m[k].n * 100) + ' %</b></dd>';
+    }).join("") + '</dl></div>';
+  }
+  function leadsView() {
+    var all = kind("lead").sort(function (a, b) { return b.createdAt - a.createdAt; }), f = S.leadF || "";
+    var list = f ? all.filter(function (l) { return l.status === f; }) : all;
+    var head = '<div class="card"><div class="xHead"><h3>Leads</h3><span class="xActs"><button class="btn primary" data-a="leadEdit">' + I.plus + 'Lead</button><label class="btn">Meta-Export<input type="file" accept=".csv,.tsv,.txt,text/csv" data-a-change="importLeads" style="display:none"></label><button class="btn" data-a="leadTest">Test-Lead</button></span></div>' +
+      '<p class="stepSub">Anfragen aus Anzeigen: anrufen, Ergebnis festhalten, Termin direkt in den Kalender eintragen.</p>' +
+      '<div class="chips"><button class="chip' + (!f ? " sel" : "") + '" data-a="leadF" data-v="">Alle ' + all.length + '</button>' + LEAD_ST.map(function (st) {
+        var n = all.filter(function (l) { return l.status === st; }).length;
+        return n || st === "neu" ? '<button class="chip' + (f === st ? " sel" : "") + '" data-a="leadF" data-v="' + st + '">' + LEAD_LBL[st] + ' ' + n + '</button>' : "";
+      }).join("") + '</div></div>';
+    if (!all.length) return head + emptyState(I.megaphone, "Noch keine Leads", "Neue Anfragen aus Ihren Anzeigen erscheinen hier mit Telefonnummer und Anzeige.");
+    return head + list.map(function (l) {
+      var ap = l.apId ? docById(l.apId) : null, tel = String(l.phone || "").replace(/[^\d+]/g, "");
+      return '<div class="card xLead"><div class="xHead"><span class="xMain"><b>' + esc(l.name || "Ohne Namen") + '</b><small>' + esc(whenTxt(l.createdAt)) + (l.ad ? " · Anzeige: " + esc(l.ad) : "") + (l.campaign ? " · " + esc(l.campaign) : "") + '</small></span><span class="chip ' + (LEAD_CLS[l.status] || "") + '">' + esc(LEAD_LBL[l.status] || l.status) + '</span></div>' +
+        (l.interest ? '<p class="xInt">Interesse: <b>' + esc(l.interest) + '</b></p>' : "") + (l.note ? '<p class="xInt">' + esc(l.note) + '</p>' : "") +
+        (ap ? '<p class="xInt">Termin: <a href="#" data-a="apOpen" data-id="' + ap.id + '">' + esc(apWhen(ap)) + (ap.treatment ? ", " + esc(ap.treatment) : "") + '</a></p>' : "") +
+        '<div class="xActs">' + (tel ? '<a class="btn primary" href="tel:' + esc(tel) + '">' + I.phone + esc(l.phone) + '</a>' : "") +
+        '<button class="btn" data-a="leadAp" data-id="' + l.id + '">' + I.cal + 'Termin eintragen</button>' +
+        '<select class="i xSel" data-a-change="leadStatus" data-id="' + l.id + '" aria-label="Ergebnis">' + LEAD_ST.map(function (st) { return '<option value="' + st + '"' + (st === l.status ? " selected" : "") + '>' + LEAD_LBL[st] + '</option>'; }).join("") + '</select>' +
+        '<button class="btn" data-a="leadEdit" data-id="' + l.id + '">Notiz</button></div></div>';
+    }).join("") + (list.length ? "" : '<div class="card"><p class="stepSub">Keine Leads mit diesem Status.</p></div>') + leadAdStats(all);
+  }
+  function leadModal(id) {
+    var l = id ? docById(id) : null; l = l && l.kind === "lead" ? l : {};
+    modal(mHead(l.id ? "Lead: " + esc(l.name || "") : "Neuer Lead") + '<div class="modalBody">' +
+      '<div class="row"><div><label class="f req" for="ldName">Name</label><input class="i" id="ldName" value="' + esc(l.name || "") + '" autocomplete="off"></div><div><label class="f" for="ldPhone">Telefon</label><input class="i" id="ldPhone" type="tel" value="' + esc(l.phone || "") + '" autocomplete="off"></div></div>' +
+      '<div class="row"><div><label class="f" for="ldAd">Anzeige oder Quelle</label><input class="i" id="ldAd" value="' + esc(l.ad || "") + '" autocomplete="off"></div><div><label class="f" for="ldInt">Interesse</label><input class="i" id="ldInt" value="' + esc(l.interest || "") + '" list="ldTr" autocomplete="off"><datalist id="ldTr">' + apTreatments().map(function (t) { return '<option value="' + esc(t) + '">'; }).join("") + '</datalist></div></div>' +
+      '<label class="f" for="ldNote">Notiz zum Gespräch</label><textarea class="i" id="ldNote">' + esc(l.note || "") + '</textarea>' +
+      (l.history && l.history.length ? '<div class="sectiontitle">Verlauf</div>' + l.history.slice().reverse().map(function (h) { return '<p class="stepSub" style="margin:2px 0">' + fmtDT(h.at) + ": " + esc(h.text) + '</p>'; }).join("") : "") +
+      '<div class="err" id="ldErr"></div></div><div class="modalFoot"><button class="btn" data-a="closeModal">Abbrechen</button><button class="btn primary" data-a="leadSave" data-id="' + (l.id || "") + '">Speichern</button></div>');
+  }
+  function leadSave(id) {
+    var old = id ? docById(id) : null, name = fieldVal("#ldName").replace(/\s+/g, " ").trim();
+    if (!name) { $("#ldErr").textContent = "Bitte den Namen eingeben."; return; }
+    var l = Object.assign({ id: uid(), kind: "lead", createdAt: Date.now(), status: "neu", source: "manuell" }, old || {}, { name: name, phone: fieldVal("#ldPhone").trim(), ad: fieldVal("#ldAd").trim(), interest: fieldVal("#ldInt").trim(), note: fieldVal("#ldNote").trim().slice(0, 2000) });
+    leadPut(l, old ? "Angaben geändert" : "Lead angelegt").then(function () { closeModal(); render(); toast("Gespeichert"); }).catch(function (er) { $("#ldErr").textContent = "Speichern fehlgeschlagen. " + errMsg(er); });
+  }
+  function leadSetStatus(id, st) {
+    var l = docById(id); if (!l || l.kind !== "lead" || LEAD_ST.indexOf(st) < 0 || l.status === st) return;
+    leadPut(Object.assign({}, l, { status: st }), "Status: " + LEAD_LBL[st]).then(function () { S._keepScroll = true; render(); toast(LEAD_LBL[st]); }).catch(function (er) { toast("Speichern fehlgeschlagen. " + errMsg(er)); });
+  }
+  var DEMO_LEADS = [["Katarzyna Nowak", "+49 151 5550101", "Lippen Dezember · Video", "Lippen", "neu", 0.4], ["Mia Schneider", "+49 160 5550102", "Lippen Dezember · Video", "Lippen", "termin", 20], ["Lena Hoffmann", "+49 171 5550103", "Skinbooster · Vorher-Nachher", "Skinbooster", "zu_teuer", 27],
+    ["Sophie Wagner", "+49 152 5550104", "Skinbooster · Vorher-Nachher", "Skinbooster", "nicht_erreicht", 30], ["Test Test", "+49 000 000", "Lippen Dezember · Video", "", "bot", 49], ["Emilia Koch", "+49 176 5550106", "Faltenbehandlung · Karussell", "Faltenbehandlung", "termin", 70]];
+  function demoLeads(now) {
+    return DEMO_LEADS.map(function (x, i) {
+      return { id: uid() + i, kind: "lead", demo: true, source: "Meta", campaign: "Berlin Winter", name: x[0], phone: x[1], ad: x[2], interest: x[3], status: x[4], createdAt: now - x[5] * 3600000, history: [{ at: now - x[5] * 3600000, text: "Lead eingegangen" }] };
+    });
+  }
+  // Vorführung: ein Lead kommt herein, wie er später vom Meta-Anschluss gemeldet wird.
+  function leadTest() {
+    var x = DEMO_LEADS[Math.floor(Math.random() * 4)], n = ["Hanna Krüger", "Paula Zimmermann", "Nina Schulz", "Clara Becker"][Math.floor(Math.random() * 4)];
+    var l = { id: uid(), kind: "lead", demo: true, source: "Test", campaign: "Berlin Winter", name: n, phone: "+49 151 55501" + (10 + Math.floor(Math.random() * 89)), ad: x[2], interest: x[3], status: "neu", createdAt: Date.now(), history: [{ at: Date.now(), text: "Test-Lead" }] };
+    DB.put(l).then(function () { render(); toastAct("Neuer Lead: " + l.name + " · " + l.ad, "Ansehen", 'data-a="nav" data-v="leads"'); });
   }
 
   // ---------------------------------------------------------------- EVENTS
@@ -2584,7 +3024,7 @@
     var a = el.getAttribute("data-a"), id = el.getAttribute("data-id"), v = el.getAttribute("data-v");
     if (el.tagName === "A") e.preventDefault();
     var f = S.flow;
-    if (/^(cal|ap)[A-Z]/.test(a) && S.mode !== "panel") return;   // Kalender nur im Praxisbereich, nie im Kiosk
+    if (/^(cal|ap|stk|lead)[A-Z]/.test(a) && S.mode !== "panel") return;   // Kalender nur im Praxisbereich, nie im Kiosk
     switch (a) {
       case "noop": break;
       case "feedClear": S.fq = S.fArea = S.fMonth = ""; S.feedN = 60; S._keepScroll = true; render(); break;
@@ -2641,6 +3081,7 @@
       case "correct": var od = docById(id); if (od) treatmentModal(od.patientId, id); break;
       case "toggleArea": case "toggleCArea":
         var on = el.getAttribute("data-on") !== "1"; el.setAttribute("data-on", on ? 1 : 0); el.classList.toggle("sel", on);
+        if (a === "toggleArea" && v === LASER_T && $("#tLaser")) $("#tLaser").classList.toggle("hidden", !on);
         break;
       case "rmPhoto": S.newPhotos.splice(+el.getAttribute("data-i"), 1); renderNewPhotos(); break;
       case "photoKind":
@@ -2652,6 +3093,13 @@
         break;
       case "saveTreatment": el.disabled = true; saveTreatment(id, el.getAttribute("data-c"), el); break;
       case "newConsent": closeModal(); consentModal(id); break;
+      case "lDone": guard(laserDone); break;
+      case "lUnlock": guard(laserUnlock); break;
+      case "cType": if (S.mode === "panel" && S.consent && !S.consent.talkConfirmedAt) consentModal(id, v); break;
+      case "lq":
+        if (!S.consent || S.consent.talkConfirmedAt || S.consent.locked) break;
+        lqSet(el, v);
+        break;
       case "faceClear": if (S.pads && S.pads.face) S.pads.face.clear(); break;
       case "padClear": if (S.pads && S.pads[v]) S.pads[v].clear(); break;
       case "toPartD": toPartD(); break;
@@ -2726,7 +3174,10 @@
           faceQueue(fl.map(faceItem)); faceRefresh();
         });
         break;
-      case "faceLb": guard(faceLbToggle); break;
+      case "faceLb": guard(function () { skinLbClose(); faceLbToggle(); }); break;
+      case "skinLb": guard(skinLbToggle); break;
+      case "skinAi": guard(skinAiRun); break;
+      case "skinLayer": guard(function () { if (window.ABSkin && ABSkin.LAYERS[v]) { SX.layer = v; skinLbPaint(); } }); break;
       case "faceLbRetry":
         guard(function () { if (!S.lbPhoto) return; delete FX.mem[srcHash(S.lbPhoto.src)]; faceLbRun(); faceLbPaint(); });
         break;
@@ -2759,6 +3210,27 @@
       case "apSave": el.disabled = true; guard(function () { apSave(el); }); break;
       case "apStatus": guard(function () { apSetStatus(id, v); }); break;
       case "apIcs": guard(function () { apExportIcs(id); }); break;
+      // Lager
+      case "stkEdit": guard(function () { stockModal(id); }); break;
+      case "stkSave": guard(function () { stockSave(id); }); break;
+      case "stkAdj":
+        var sa = docById(id); if (!sa || sa.kind !== "stock") break;
+        stockChange(sa, +v < 0 ? -1 : 1).then(function (r) { S._keepScroll = true; render(); if (r.order) toast(stockMsg(r)); }).catch(function (er) { toast("Speichern fehlgeschlagen. " + errMsg(er)); });
+        break;
+      case "stkMail":
+        var so = docById(id); if (!so || so.kind !== "order") break;
+        if (!so.email) { toast("Bitte beim Produkt die E-Mail des Lieferanten eintragen"); stockModal(so.stockId); break; }
+        // shortcut: die E-Mail wird im Mail-Programm geöffnet und dort gesendet; Versand ohne Antippen braucht den Server (Etappe 2)
+        DB.put(Object.assign({}, so, { status: "bestellt", sentAt: Date.now() })).then(function () { render(); window.location.href = orderMailto(so); });
+        break;
+      case "stkDeliver": guard(function () { stockDeliverModal(id); }); break;
+      case "stkDelivered": guard(function () { stockDelivered(id); }); break;
+      // Leads
+      case "leadF": S.leadF = v || ""; render(); break;
+      case "leadEdit": guard(function () { leadModal(id); }); break;
+      case "leadSave": guard(function () { leadSave(id); }); break;
+      case "leadTest": guard(leadTest); break;
+      case "leadAp": var la = docById(id); if (la) guard(function () { apModal({ gName: la.name, gPhone: la.phone, treatment: la.interest, leadId: la.id }); }); break;
       case "exportData": exportData(); break;
       case "saveSettings":
         // Auf einer Kopie arbeiten: bei einem Fehler bleibt nichts halb geändert im Speicher (z. B. eine neue, nicht gespeicherte PIN)
@@ -2767,6 +3239,7 @@
         var calErr = calSettingsRead(s); if (calErr) { toast(calErr); break; }
         s.practitioner = $("#setName").value.trim() || s.practitioner;
         if (np) s.pin = np;
+        var ak = fieldVal("#setAi").trim(); if (ak) s.aiKey = ak;
         DB.put(s).then(function () { toast("Gespeichert"); render(); }).catch(function (er) { toast("Speichern fehlgeschlagen. Bitte App schließen und neu öffnen. " + errMsg(er)); });
         break;
       case "demo":
@@ -2798,7 +3271,7 @@
     }
     if (el.id === "cRefuse" && S.consent) {
       // Unterschrift gilt nie für den jeweils anderen Text.
-      $("#cText").innerHTML = consentTextHtml(S.consent.lang, el.checked);
+      $("#cText").innerHTML = consentTextHtml(S.consent.lang, el.checked, S.consent.type);
       if (S.pads && S.pads.cp) { S.pads.cp.clear(); S.pads.cb.clear(); }
     }
     if ((el.id === "apDate" || el.id === "apH" || el.id === "apM") && S.ap) apWarnPaint();
@@ -2822,6 +3295,8 @@
         .catch(function (er) { toast("Foto konnte nicht gespeichert werden. " + errMsg(er)); });
     }
     if (ac === "importData" && el.files && el.files[0]) importData(el.files[0]);
+    if (S.mode === "panel" && ac === "importLeads" && el.files && el.files[0]) importLeads(el.files[0]);
+    if (S.mode === "panel" && ac === "leadStatus") leadSetStatus(el.getAttribute("data-id"), el.value);
   });
 
   document.addEventListener("input", function (e) {
@@ -2839,6 +3314,7 @@
       return;
     }
     if (t.id === "fq") { S.fq = t.value; S.feedN = 60; feedRefresh(); return; }   // nur die Liste, das Eingabefeld bleibt
+    if (t.id === "tProd") { stockHintPaint(); return; }
     if (t.id === "apQ") { var apl = $("#apPList"); if (apl) apl.innerHTML = apPListHtml(t.value); return; }
     if (t.hasAttribute && t.hasAttribute("data-pcap")) {
       var npc = S.newPhotos && S.newPhotos[+t.getAttribute("data-pcap")]; if (npc) npc.caption = t.value;
@@ -2896,6 +3372,12 @@
       areas: selectedChips('[data-a="toggleArea"]'), product: $("#tProd").value.trim(), lot: $("#tLot").value.trim(), amount: $("#tAmt").value.trim(),
       notes: $("#tNotes").value.trim(), correctsId: correctsId || null,
       photos: (S.newPhotos || []).filter(photoSrc).map(function (ph) { return { src: photoSrc(ph), kind: photoKind(ph), caption: photoCaption(ph).trim().slice(0, 80) }; }) };
+    if (doc.areas.indexOf(LASER_T) >= 0 && $("#tLaser")) {
+      doc.laser = laserSessionRead();
+      if (!doc.laser.area || !doc.laser.j) return fail("Bitte bei der Laser-Sitzung Körperstelle und Energiedichte (J/cm²) angeben.");
+      if (!doc.laser.asked) return fail("Bitte die Kurzabfrage vor der Sitzung bestätigen.");
+      doc.notes = laserSessionText(doc.laser) + (doc.notes ? "\n" + doc.notes : "");
+    }
     if (!doc.areas.length && !doc.notes && !doc.photos.length) return fail("Bitte mindestens Bereich, Notiz oder Foto angeben.");
     if (doc.amount && !doc.product) return fail("Bitte Produkt angeben.");
     if ((doc.product || doc.amount) && !doc.lot) return fail("Bitte Chargennummer (LOT) angeben.");
@@ -2906,11 +3388,13 @@
     }
     doc.consentId = tc ? tc.id : null; doc.noConsentAck = !tc && ack;
     var p = patient(pid); p.updatedAt = Date.now();
-    Promise.all([DB.put(doc), DB.put(p)]).then(function () {
+    var sk = correctsId ? null : stockByName(doc.product), use = sk ? Math.max(0, parseInt(fieldVal("#tUse"), 10) || 0) : 0, okMsg = "In der Akte gespeichert";
+    if (use) doc.stockUsed = use;
+    Promise.all([DB.put(doc), DB.put(p)]).then(function () { return use ? stockChange(sk, -use).then(function (r) { okMsg += ". " + stockMsg(r); }) : null; }).then(function () {
       closeModal(); S.mode = "panel"; S.view = "profile"; S.pid = pid; S.tab = "timeline"; resetCmp(); render();
       // Nach einer Behandlung: Kontrolltermin mit einem Tippen planen
-      if (!correctsId && isRealTreatment(doc)) toastAct("In der Akte gespeichert", "Kontrolltermin in 14 Tagen planen", 'data-a="apControl" data-id="' + esc(pid) + '" data-v="' + esc(doc.id) + '"');
-      else toast("In der Akte gespeichert");
+      if (!correctsId && isRealTreatment(doc)) toastAct(okMsg, "Kontrolltermin in 14 Tagen planen", 'data-a="apControl" data-id="' + esc(pid) + '" data-v="' + esc(doc.id) + '"');
+      else toast(okMsg);
     })
       .catch(function (er) { fail("Speichern fehlgeschlagen. Bitte App schließen und neu öffnen. " + errMsg(er)); });
   }
@@ -2922,13 +3406,15 @@
     if (!S.pads.cp.dirty) return fail(TL(lang, "consentErrPatientSig"));
     if (!S.pads.cb.dirty) return fail("Unterschrift Behandlerin / Behandler fehlt.");
     var pid = S.consent.pid, an = latestAnamnesis(pid);
-    var doc = { id: uid(), kind: "treatconsent", patientId: pid, createdAt: Date.now(), contentVersion: C.version, lang: lang, refused: refused,
-      areas: selectedChips('[data-a="toggleCArea"]'), other: $("#cOther").value.trim(), product: $("#cProd").value.trim(), amount: $("#cAmt").value.trim(), tech: $("#cTech").value, cost: $("#cCost").value.trim(),
+    var isL = S.consent.type === "laser", CT = isL ? C.laser : C;
+    var doc = { id: uid(), kind: "treatconsent", patientId: pid, createdAt: Date.now(), contentVersion: CT.version, lang: lang, refused: refused,
+      areas: selectedChips('[data-a="toggleCArea"]'), other: $("#cOther").value.trim(), product: fieldVal("#cProd").trim(), amount: fieldVal("#cAmt").trim(), tech: fieldVal("#cTech"), cost: $("#cCost").value.trim(),
       behandler: $("#cBy").value.trim(), notes: $("#cNotes").value.trim(), talk: $("#cTalk").checked, minutes: $("#cMin").value.trim(), contra: $("#cContra").checked,
       acks: $all("[data-ack]").map(function (x) { return x.getAttribute("data-ack"); }), hardReason: $("#cHardReason") ? $("#cHardReason").value.trim() : "",
       talkConfirmedAt: S.consent.talkConfirmedAt, city: C.practice.city || "",
-      face: S.pads.face.dirty ? $("#faceC").toDataURL("image/png") : null, sigPatient: S.pads.cp.data(), sigBehandler: S.pads.cb.data(),
-      anamnesisId: an ? an.id : null, consentText: C.consentText.slice(), refusalText: C.refusalText };
+      face: S.pads.face && S.pads.face.dirty ? $("#faceC").toDataURL("image/png") : null, sigPatient: S.pads.cp.data(), sigBehandler: S.pads.cb.data(),
+      anamnesisId: an ? an.id : null, consentText: CT.consentText.slice(), refusalText: CT.refusalText };
+    if (isL) { doc.type = "laser"; doc.laser = laserRead(); }
     if (lang !== "de") { doc.consentTextShown = pc.consentText.slice(); doc.refusalTextShown = pc.refusalText; }
     DB.put(doc).then(function () {
       closeModal(); S.mode = "panel"; S.view = "profile"; S.pid = pid; S.tab = "timeline"; render();
@@ -2962,7 +3448,7 @@
   }
   function exportData() {
     var d = new Date(), name = "aestheticbook-sicherung-" + isoDay(d) + "-" + pad(d.getHours()) + pad(d.getMinutes()) + ".json";
-    shareFile(name, JSON.stringify({ app: "aestheticbook", exportedAt: Date.now(), docs: DB.all }), "application/json", "Sicherung erstellt", "Sicherung fehlgeschlagen");
+    shareFile(name, JSON.stringify({ app: "aestheticbook", exportedAt: Date.now(), docs: DB.all.map(function (d) { if (d.id !== "settings" || !d.aiKey) return d; var c = Object.assign({}, d); delete c.aiKey; return c; }) }), "application/json", "Sicherung erstellt", "Sicherung fehlgeschlagen");
   }
   function importData(file) {
     var fr = new FileReader();

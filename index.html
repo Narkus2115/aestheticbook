@@ -490,14 +490,14 @@ body.handover .hoOnly{display:inline-flex;gap:6px;align-items:center;margin-righ
 .cmpImg .faceOv{z-index:1}
 .cmpImg .cmpRel{z-index:2}
 /* Großbild mit Analyse: Querformat Werte rechts, Hochformat Werte unten */
-.lightbox.lbFace{padding:72px 376px 150px 16px}
-.lightbox.lbFace img{max-width:calc(100vw - 392px);max-height:calc(100vh - 230px)}
-.lightbox.lbFace .lbCap{right:360px}
+.lightbox.lbFace,.lightbox.lbSkin{padding:72px 376px 150px 16px}
+.lightbox.lbFace img,.lightbox.lbSkin img{max-width:calc(100vw - 392px);max-height:calc(100vh - 230px)}
+.lightbox.lbFace .lbCap,.lightbox.lbSkin .lbCap{right:360px}
 .lbPanel{position:absolute;top:0;right:0;bottom:0;width:360px;background:#fff;color:var(--text);overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:calc(12px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));box-shadow:-8px 0 30px rgba(0,0,0,.35);animation:abFade .15s;line-height:1.4;font-size:15px}
 @media (orientation:portrait){
-  .lightbox.lbFace{padding:72px 12px 0;align-items:start}
-  .lightbox.lbFace img{max-width:calc(100vw - 24px);max-height:calc(58vh - 190px)}
-  .lightbox.lbFace .lbCap{right:0;bottom:42vh}
+  .lightbox.lbFace,.lightbox.lbSkin{padding:72px 12px 0;align-items:start}
+  .lightbox.lbFace img,.lightbox.lbSkin img{max-width:calc(100vw - 24px);max-height:calc(58vh - 190px)}
+  .lightbox.lbFace .lbCap,.lightbox.lbSkin .lbCap{right:0;bottom:42vh}
   .lbPanel{top:auto;left:0;width:auto;height:42vh;border-radius:16px 16px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.35);padding-top:12px}
 }
 .fpHead{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:8px}
@@ -807,6 +807,48 @@ body.kbd .kioskBody{padding-bottom:16px}
   #print .dpX td{color:#888;text-decoration:line-through}
   .pb{page-break-before:always}
 }
+/* Hautanalyse */
+.skBars{display:flex;flex-direction:column;gap:6px;margin:6px 0 10px}
+.skBar{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:44px}
+.skBar.on{border-color:var(--brand);background:var(--brand-ll)}
+.skTop{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.skTop span{color:var(--muted)}
+.skTop i{font-style:normal;font-weight:700}
+.skDn{color:var(--green)} .skUp{color:var(--red)}
+.skTrack{display:block;height:6px;border-radius:3px;background:var(--bg);margin-top:6px;overflow:hidden}
+.skTrack span{display:block;height:100%;border-radius:3px}
+.skH{margin:12px 0 4px;font-size:15px}
+.skAi{margin:0 0 8px;font-size:14px;line-height:1.45}
+/* Laser-Haarentfernung */
+body.handover .cTypeSeg{display:none}
+.lGateRow{display:flex;gap:8px;margin-top:10px;max-width:320px}
+.q .chips,.q>textarea{grid-column:1 / -1}
+.q>textarea{margin-top:8px}
+.cTypeSeg{display:flex;margin:10px 0}
+.cTypeSeg button{flex:1}
+.lInfo{border:1px solid var(--line);border-radius:12px;margin:12px 0;background:var(--brand-ll)}
+.lInfo>summary{padding:14px 16px;font-weight:700;min-height:48px;cursor:pointer}
+.lInfoB{padding:0 16px 12px;font-size:16px;line-height:1.5}
+.lInfoB h3{font-size:17px;margin:16px 0 6px}
+.tLaser{border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0;background:var(--brand-ll)}
+.row4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+@media (max-width:600px){.row4{grid-template-columns:1fr 1fr}}
+/* Lager und Leads */
+.xHead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.xActs{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.xRow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.xMain{flex:1;min-width:180px;display:flex;flex-direction:column;gap:2px;text-align:left;background:none;border:0;padding:0}
+.xMain small,.xQty small{color:var(--muted);font-size:13px}
+.xQty{display:flex;align-items:center;gap:8px}
+.xQty > span{display:flex;flex-direction:column;align-items:center;min-width:52px}
+.xQty b{font-size:20px}
+.xQty .iconbtn{font-size:22px;font-weight:700}
+.xLead .xActs{margin-top:10px}
+.xInt{margin:6px 0 0;font-size:15px}
+.i.xSel{width:auto;flex:0 1 230px;min-height:44px}
+.xAds dd{text-align:right}
+.tStock{margin:8px 0 0}
+.tStock .i{display:inline-block;width:64px;padding:4px 8px;min-height:36px}
 </style>
 <link rel="stylesheet" href="brand.css">
 </head>
@@ -815,10 +857,12 @@ body.kbd .kioskBody{padding-bottom:16px}
 <div id="modal"></div>
 <div id="print"></div>
 <script src="content.js"></script>
+<script src="content-laser.js"></script>
 <script src="content-en.js"></script>
 <script src="content-pl.js"></script>
 <script src="i18n.js"></script>
 <script src="app.js"></script>
 <script src="face.js" defer></script>
+<script src="skin.js" defer></script>
 </body>
 </html>

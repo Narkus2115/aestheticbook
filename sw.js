@@ -3,15 +3,15 @@
 // Po każdym deployu: podbić CACHE i uruchomić aplikację 2x online (1. start = stara wersja, 2. start = nowa).
 // Między startami zamknąć aplikację w przełączniku aplikacji (przesunąć w górę), samo wyjście na ekran główny nie wystarcza.
 // Pliki aplikacji pobierane z pominięciem cache HTTP (GitHub Pages: max-age=600), więc nie trzeba czekać 10 min po deployu.
-var CACHE = "aestheticbook-v6";
-var FILES = ["./", "index.html", "content.js", "content-en.js", "content-pl.js", "i18n.js", "app.js", "logo.png", "logo-white.png", "mono.png", "icon-180.png", "icon-192.png", "icon-512.png", "manifest.webmanifest", "brand.css", "fonts/italiana-latin.woff2"];
+var CACHE = "aestheticbook-v8";
+var FILES = ["./", "index.html", "content.js", "content-en.js", "content-pl.js", "content-laser.js", "i18n.js", "app.js", "logo.png", "logo-white.png", "mono.png", "icon-180.png", "icon-192.png", "icon-512.png", "manifest.webmanifest", "brand.css", "fonts/italiana-latin.woff2"];
 // Gesichtsanalyse: face.js einzeln (fehlt die Datei, installiert sich die App trotzdem, nur ohne Analyse).
-var OPTIONAL = ["face.js"];
+var OPTIONAL = ["face.js", "skin.js"];
 // MediaPipe (ca. 22 MB, ändert sich nie): eigener Cache pro Version, wird beim Aufräumen nicht gelöscht, "Cache zuerst".
 // Bei neuer MediaPipe-Version: MP_CACHE umbenennen (der alte wird dann gelöscht).
 var MP_CACHE = "ab-mediapipe-0.10.14";
 var MP_FILES = ["vendor/mediapipe/vision_bundle.mjs", "vendor/mediapipe/wasm/vision_wasm_internal.js", "vendor/mediapipe/wasm/vision_wasm_internal.wasm",
-  "vendor/mediapipe/wasm/vision_wasm_nosimd_internal.js", "vendor/mediapipe/wasm/vision_wasm_nosimd_internal.wasm", "vendor/mediapipe/face_landmarker.task"];
+  "vendor/mediapipe/wasm/vision_wasm_nosimd_internal.js", "vendor/mediapipe/wasm/vision_wasm_nosimd_internal.wasm", "vendor/mediapipe/face_landmarker.task", "vendor/mediapipe/selfie_multiclass_256x256.tflite"];
 
 function abs(f) { return new URL(f, self.registration.scope).href; }
 // Anfrage am HTTP-Cache vorbei (reload) bzw. mit Nachfrage beim Server (no-cache); ohne Unterstützung die normale Anfrage
