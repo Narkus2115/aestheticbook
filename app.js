@@ -142,6 +142,69 @@
       DB.all = DB.all.filter(function (d) { return ids.indexOf(d.id) < 0; });
     });
   };
+  // ---------------------------------------------------------------- ABGLEICH (alle Geräte der Praxis haben dieselben Daten)
+  // Jede Änderung wird lokal gespeichert und vorgemerkt (dirty); im Hintergrund gehen die vorgemerkten Datensätze an den Server
+  // der Praxis und fremde Änderungen kommen zurück. Ohne Server (z. B. aestheticbook.de) bleibt alles wie bisher nur auf dem Gerät.
+  // Ändern zwei Geräte gleichzeitig denselben Datensatz, gilt die zuletzt gesendete Fassung.
+  var SYNC = { busy: false, done: false, p: null, n: 0, dirty: {}, dels: {}, t: null };
+  try { JSON.parse(localStorage.getItem("abDirty") || "[]").forEach(function (id) { SYNC.dirty[id] = 1; }); JSON.parse(localStorage.getItem("abDels") || "[]").forEach(function (id) { SYNC.dels[id] = 1; }); } catch (eS) { /* leer anfangen */ }
+  function syncSave() { try { localStorage.setItem("abDirty", JSON.stringify(Object.keys(SYNC.dirty))); localStorage.setItem("abDels", JSON.stringify(Object.keys(SYNC.dels))); } catch (e) { /* nur im Speicher */ } }
+  function syncSoon() { clearTimeout(SYNC.t); SYNC.t = setTimeout(syncNow, 1500); }
+  DB.putLocal = DB.put; DB.delLocal = DB.del;
+  DB.put = function (doc) { return DB.putLocal(doc).then(function (d) { SYNC.dirty[doc.id] = ++SYNC.n; delete SYNC.dels[doc.id]; syncSave(); syncSoon(); return d; }); };
+  DB.del = function (ids) { return DB.delLocal(ids).then(function () { ids.forEach(function (id) { delete SYNC.dirty[id]; SYNC.dels[id] = 1; }); syncSave(); syncSoon(); }); };
+  function syncApply(j) {
+    var ps = [];
+    (j.docs || []).forEach(function (d) {
+      if (!d || !d.id || SYNC.dirty[d.id]) return;   // eigene, noch nicht gesendete Änderung geht vor
+      if (d.id === "settings") { var loc = settings(); if (loc.aiKey) d.aiKey = loc.aiKey; }
+      ps.push(DB.putLocal(d));
+    });
+    var gone = (j.deleted || []).filter(function (id) { return !SYNC.dirty[id] && docById(id); });
+    if (gone.length) ps.push(DB.delLocal(gone));
+    return Promise.all(ps).then(function () { return ps.length; });
+  }
+  function syncRound(state) {
+    var since = +(localStorage.getItem("abSeq") || 0), ids = Object.keys(SYNC.dirty), batch = [], sent = {}, size = 0, rest = false;
+    for (var i = 0; i < ids.length; i++) {
+      var d = docById(ids[i]); if (!d) { delete SYNC.dirty[ids[i]]; continue; }
+      if (d.id === "settings" && d.aiKey) { d = Object.assign({}, d); delete d.aiKey; }   // der Claude-Schlüssel bleibt auf dem Gerät
+      var len = JSON.stringify(d).length;
+      if (batch.length && size + len > 5000000) { rest = true; break; }
+      batch.push(d); sent[ids[i]] = SYNC.dirty[ids[i]]; size += len;
+    }
+    var dels = Object.keys(SYNC.dels);
+    return fetch("api/sync", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ since: since, push: batch, del: dels }) }).then(function (r) {
+      if (!r.ok) throw new Error("sync " + r.status);
+      return r.json();
+    }).then(function (j) {
+      Object.keys(sent).forEach(function (id) { if (SYNC.dirty[id] === sent[id]) delete SYNC.dirty[id]; else rest = true; });   // inzwischen erneut geändert: bleibt vorgemerkt
+      dels.forEach(function (id) { delete SYNC.dels[id]; });
+      return syncApply(j).then(function (n) {
+        state.changed += n;
+        try { localStorage.setItem("abSeq", String(j.next)); } catch (e) { /* nächster Lauf holt es erneut */ }
+        syncSave();
+        if ((j.more || rest) && ++state.rounds < 400) return syncRound(state);
+      });
+    });
+  }
+  function syncNow() {
+    if (!SX.srv || !DB.ready) return Promise.resolve();
+    if (SYNC.busy) return SYNC.p;
+    SYNC.busy = true;
+    if (localStorage.getItem("abSeq") == null) DB.all.forEach(function (d) { if (!SYNC.dirty[d.id]) SYNC.dirty[d.id] = ++SYNC.n; });   // erstes Mal: alles Vorhandene hochladen
+    var state = { changed: 0, rounds: 0 };
+    SYNC.p = syncRound(state).then(function () { SYNC.done = true; SYNC.err = ""; }, function (e) { SYNC.err = errMsg(e); }).then(function () {
+      SYNC.busy = false; SYNC.at = Date.now();
+      if (state.changed) syncRefresh();
+    });
+    return SYNC.p;
+  }
+  // Nach fremden Änderungen die Ansicht neu aufbauen, aber nie mitten in einer Eingabe oder einem offenen Fenster
+  function syncRefresh() {
+    if (S.mode !== "panel" || $("#modal").innerHTML || S.lbEl || S.fullEl || isTextField(document.activeElement)) return;
+    S._keepScroll = true; render();
+  }
   function kind(k) { return DB.all.filter(function (d) { return d.kind === k; }); }
   function byPatient(k, pid) { return kind(k).filter(function (d) { return d.patientId === pid; }).sort(function (a, b) { return b.createdAt - a.createdAt; }); }
   function patient(pid) { return DB.all.find(function (d) { return d.kind === "patient" && d.id === pid; }); }
@@ -1126,7 +1189,42 @@
     return '<div class="seg' + (dark ? " dark" : "") + '" role="group" aria-label="Ansicht"><button class="' + (sl ? "" : "on") + '" data-a="cmpMode" data-v="side">Nebeneinander</button>' +
       '<button class="' + (sl ? "on" : "") + '" data-a="cmpMode" data-v="slider"' + (two ? "" : ' disabled title="Nur bei genau 2 Fotos"') + '>Schieberegler</button></div>';
   }
+  // ---------- Vergleich mit Beschreibung: was hat sich am Hautbild gegenüber dem ersten Foto verändert (aus der Hautanalyse)
+  var SKIN_SHORT = { red: "Rötung", spots: "Pigment", lines: "Linien", shine: "Glanz" };
+  function skinTotals(src) {
+    var h = srcHash(src), m = SX.mem[h];
+    if (m && m.ok) return m.total;
+    var d = DB.all.find(function (x) { return x.kind === "skinanalysis" && x.srcHash === h; });
+    return d ? d.total : (m && !m.run ? false : null);   // false = nicht auswertbar, null = noch nicht ausgewertet
+  }
+  function skinChangeText(first, cur) {
+    var parts = [];
+    Object.keys(SKIN_SHORT).forEach(function (k) { var d = cur[k] - first[k]; if (Math.abs(d) >= 3) parts.push([d, SKIN_SHORT[k] + (d < 0 ? " weniger" : " mehr") + " (" + first[k] + " → " + cur[k] + ")"]); });
+    parts.sort(function (a, b) { return a[0] - b[0]; });   // Verbesserungen zuerst
+    return parts.length ? parts.map(function (x) { return x[1]; }).join(", ") : "Hautbild kaum verändert";
+  }
+  console.assert(skinChangeText({ red: 12, spots: 8, lines: 8, shine: 0 }, { red: 6, spots: 8, lines: 14, shine: 1 }) === "Rötung weniger (12 → 6), Linien mehr (8 → 14)", "skinChangeText");
+  function skinCmpText(list, i) {
+    var a = skinTotals(list[0].src), b = skinTotals(list[i].src);
+    if (a === null || b === null) return "Hautbild wird ausgewertet …";
+    if (!a || !b) return "";
+    return i === 0 ? "Ausgangsfoto" : skinChangeText(a, b);
+  }
+  // Fehlende Auswertungen der verglichenen Fotos nacheinander nachholen, dann den Vergleich neu zeichnen
+  function skinCmpRun(list) {
+    var K = skinApi(), todo = K ? list.filter(function (ph) { return skinTotals(ph.src) === null; }) : [];
+    if (!todo.length || SX.cmpBusy) return;
+    SX.cmpBusy = true;
+    todo.reduce(function (p, ph) {
+      return p.then(function () {
+        var h = srcHash(ph.src); SX.mem[h] = { run: true };
+        return K.analyze(ph.src).then(function (r) { SX.mem[h] = r; if (r.ok) skinSave({ patientId: S.pid, entryId: ph.eid, photoIndex: ph.i, date: ph.date }, h, r, K); });
+      });
+    }, Promise.resolve()).then(function () { SX.cmpBusy = false; if (S.cmpOpen && !$("#modal").innerHTML && !S.lbEl) { S._keepScroll = true; render(); if (S.fullEl) fillCmpFull(); } });
+  }
   function cmpCellsHtml(list, full) {
+    var desc = S.cmpDesc !== false;
+    if (desc && S.mode === "panel") after(function () { skinCmpRun(list); });
     return '<div class="cmpGrid' + (full ? " cfGrid" : "") + ' c' + list.length + '">' + list.map(function (ph, i) {
       var rel = sinceTxt(list[0].date, ph.date, i === 0), k = ph.kind;
       var prod = [ph.product, ph.amount ? ph.amount + " ml" : ""].filter(Boolean).join(", ");
@@ -1134,10 +1232,11 @@
       return '<figure class="cmpCell"><div class="cmpImg"><img src="' + esc(ph.src) + '" alt=""' + (full ? "" : ' data-a="zoom" data-id="' + ph.eid + '" data-i="' + ph.i + '" data-from="cmp"') + '><span class="cmpRel">' + esc(rel) + '</span></div>' +
         '<div class="faceSlot" data-src-index="' + i + '"></div>' +   // Platzhalter für die Gesichtsanalyse (window.ABFace)
         '<figcaption><div class="cmpDate"><b>' + fmtIso(ph.date) + '</b>' + (k ? '<span class="kTag k-' + k + '">' + PH_KIND_LONG[k] + '</span>' : "") + '</div>' +
+        (!desc ? "" : (function () { var st = skinCmpText(list, i); return st ? '<div class="cmpSkin">' + esc(st) + '</div>' : ""; })() +
         (ph.caption ? '<div class="cmpCap">' + esc(ph.caption) + '</div>' : "") +
         (ph.areas.length ? '<div class="cmpMeta">' + esc(ph.areas.join(", ")) + '</div>' : "") +
         (!full && prod ? '<div class="cmpMeta">' + esc(prod) + '</div>' : "") +
-        (!full && note ? '<div class="cmpNote' + (long ? " clamp" : "") + '">' + esc(note) + '</div>' + (long ? '<button class="linkBtn" data-a="cmpNote">Mehr anzeigen</button>' : "") : "") +
+        (!full && note ? '<div class="cmpNote' + (long ? " clamp" : "") + '">' + esc(note) + '</div>' + (long ? '<button class="linkBtn" data-a="cmpNote">Mehr anzeigen</button>' : "") : "")) +
         '</figcaption></figure>';
     }).join("") + '</div>';
   }
@@ -1156,6 +1255,7 @@
   function cmpCardHtml(list) {
     var slider = S.cmpMode === "slider" && list.length === 2;
     return '<div class="card cmpCard" id="cmpCard"><div class="cmpTop"><div class="cmpTitle"><h3>Vergleich</h3><div class="cmpPeriod">' + esc(periodTxt(list)) + '</div></div>' + cmpModeSeg(list) + '</div>' +
+      '<label class="check cmpDescT"><input type="checkbox" id="cmpDesc"' + (S.cmpDesc !== false ? " checked" : "") + '><span>Fotos mit Beschreibung (Veränderung des Hautbilds, Notizen)</span></label>' +
       (slider ? cmpSliderHtml(list) : cmpCellsHtml(list)) +
       '<div class="faceCmpBox" aria-live="polite"></div>' +   // Proportionen im Vergleich (face.js), leer = unsichtbar
       '<div class="cmpBtns"><button class="btn primary" data-a="cmpFull">' + I.expand + 'Vollbild</button>' + faceCmpBtn() + '<button class="btn" data-a="cmpPrint">' + I.print + 'Vergleich drucken</button><button class="btn" data-a="cmpReset">Auswahl aufheben</button></div></div>';
@@ -1557,7 +1657,8 @@
   var SX = { mem: {}, layer: "red", srv: false };
   // Läuft die App auf dem Server der Praxis, antwortet api/ping; dann braucht das Gerät keinen eigenen Claude-Schlüssel.
   function srvPing() {
-    try { fetch("api/ping", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { SX.srv = !!(j && j.ok); SX.srvClaude = !!(j && j.claude); if (SX.srv) leadsPull(); }, function () { /* kein Server */ }); } catch (e) { /* kein Server */ }
+    try { SX.pingP = fetch("api/ping", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { SX.srv = !!(j && j.ok); SX.srvClaude = !!(j && j.claude); if (SX.srv) return syncNow().then(leadsPull); }, function () { /* kein Server */ }); } catch (e) { /* kein Server */ }
+    return SX.pingP || Promise.resolve();
   }
   srvPing();
   function skinApi() { var K = window.ABSkin; return K && typeof K.analyze === "function" && faceApi() ? K : null; }
@@ -1805,7 +1906,9 @@
     after(function () {
       if (navigator.storage && navigator.storage.persisted) navigator.storage.persisted().then(function (ok) { var e = $("#persist"); if (e) e.textContent = ok ? "Speicher dauerhaft" : "Speicher nicht dauerhaft"; }).catch(function () { /* ignore */ });
     });
-    return standaloneNote() + '<div class="card"><h3>Datensicherung</h3><p>Alle Daten liegen nur auf diesem Gerät (' + kind("patient").length + ' Patientinnen, ' + n + ' Datensätze). Wenn das Gerät verloren geht oder die Daten der App gelöscht werden, sind die Daten weg. <span class="stepSub" id="persist"></span></p>' +
+    return standaloneNote() + (SX.srv ? '<div class="card"><h3>Abgleich mit dem Server der Praxis</h3><p>Alle angemeldeten Geräte (Tablet, Telefon, Computer) zeigen dieselben Daten. ' +
+      (SYNC.err ? '<b style="color:var(--red)">Letzter Abgleich fehlgeschlagen: ' + esc(SYNC.err) + '</b>' : SYNC.at ? 'Letzter Abgleich: ' + timeStr(SYNC.at) + ' Uhr.' : 'Noch nicht abgeglichen.') +
+      ' Noch nicht gesendet: <b>' + Object.keys(SYNC.dirty).length + '</b>.</p><button class="btn" data-a="syncNow">Jetzt abgleichen</button></div>' : "") + '<div class="card"><h3>Datensicherung</h3><p>Alle Daten liegen nur auf diesem Gerät (' + kind("patient").length + ' Patientinnen, ' + n + ' Datensätze). Wenn das Gerät verloren geht oder die Daten der App gelöscht werden, sind die Daten weg. <span class="stepSub" id="persist"></span></p>' +
       '<div class="note">Bitte am Ende jedes Tages eine Sicherung speichern. In der Teilen-Ansicht „In Dateien sichern“ und dann „Auf meinem iPad“ wählen. Nicht per WhatsApp verschicken und nicht in iCloud Drive ablegen.</div>' +
       '<p><button class="btn primary" data-a="exportData">' + I.save + 'Sicherung speichern</button></p>' +
       '<h3 style="margin-top:22px">Sicherung wiederherstellen</h3><p class="stepSub">Fügt die Datensätze aus einer Sicherungsdatei hinzu. Vorhandene Einträge bleiben erhalten.</p>' +
@@ -3015,7 +3118,7 @@
       var have = {}; kind("lead").forEach(function (l) { if (l.metaId) have[l.metaId] = 1; });
       var add = j.leads.filter(function (x) { return x && x.id && !have[x.id]; }); if (!add.length) return;
       return Promise.all(add.map(function (x, i) {
-        return DB.put({ id: uid() + i, kind: "lead", status: "neu", source: x.source || "Meta", metaId: x.id, createdAt: x.ts || Date.now(), name: x.name || "", phone: x.phone || "", email: x.email || "",
+        return DB.put({ id: "lead-" + x.id, kind: "lead", status: "neu", source: x.source || "Meta", metaId: x.id, createdAt: x.ts || Date.now(), name: x.name || "", phone: x.phone || "", email: x.email || "",
           ad: x.ad || "", campaign: x.campaign || "", form: x.form || "", interest: x.interest || "", note: x.note || "", extra: x.extra || null, history: [{ at: Date.now(), text: "Lead eingegangen (" + (x.source || "Meta") + ")" }] });
       })).then(function () {
         if (S.mode !== "panel") return;
@@ -3024,8 +3127,8 @@
       });
     }).catch(function () { /* nächster Versuch in 30 s */ });
   }
-  setInterval(leadsPull, 30000);
-  document.addEventListener("visibilitychange", function () { if (document.hidden) return; if (SX.srv) leadsPull(); else srvPing(); });
+  setInterval(function () { if (!document.hidden) syncNow().then(leadsPull); }, 20000);
+  document.addEventListener("visibilitychange", function () { if (document.hidden) return; if (SX.srv) syncNow().then(leadsPull); else srvPing(); });
   function leadCfgPaint() {
     var box = $("#leadCfg"); if (!box || !SX.srv) return;
     fetch("api/config", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (c) {
@@ -3158,8 +3261,13 @@
         S.lang = v; render(); break;
       case "startPatient": closeModal(); startFlow(null); break;
       case "openPanel":
-        if (!settings().pin) pinModal(enterPanel, true);
-        else pinModal(enterPanel);
+        if (S._opening) break;
+        S._opening = true;
+        // Erst wissen, ob es den Server gibt, und beim ersten Mal die Daten der Praxis holen: sonst würde ein neues Gerät eine eigene PIN anlegen
+        Promise.resolve(SX.pingP).then(function () { if (SX.srv && !SYNC.done) { toast("Daten der Praxis werden geladen …"); return syncNow(); } }).then(function () {
+          S._opening = false;
+          if (!settings().pin) pinModal(enterPanel, true); else pinModal(enterPanel);
+        });
         break;
       case "lock": skinCamClose(); S.resumePid = null; goKiosk(); break;
       case "toKiosk":
@@ -3367,6 +3475,7 @@
           .catch(function () { toast("Speichern auf dem Server fehlgeschlagen"); });
         break;
       case "leadAp": var la = docById(id); if (la) guard(function () { apModal({ gName: la.name, gPhone: la.phone, treatment: la.interest, leadId: la.id }); }); break;
+      case "syncNow": syncNow().then(function () { toast(SYNC.err ? "Abgleich fehlgeschlagen" : "Abgeglichen"); render(); }); break;
       case "exportData": exportData(); break;
       case "saveSettings":
         // Auf einer Kopie arbeiten: bei einem Fehler bleibt nichts halb geändert im Speicher (z. B. eine neue, nicht gespeicherte PIN)
@@ -3411,6 +3520,7 @@
       $("#cText").innerHTML = consentTextHtml(S.consent.lang, el.checked, S.consent.type);
       if (S.pads && S.pads.cp) { S.pads.cp.clear(); S.pads.cb.clear(); }
     }
+    if (el.id === "cmpDesc") { S.cmpDesc = el.checked; S._keepScroll = true; render(); if (S.fullEl) fillCmpFull(); return; }
     if ((el.id === "apDate" || el.id === "apH" || el.id === "apM") && S.ap) apWarnPaint();
     if (el.id === "fArea" || el.id === "fMonth") { S[el.id] = el.value; S.feedN = 60; feedRefresh(); return; }
     if (el.id === "tDate" && S.tPid) { var w = $("#tNoConsent"); if (w) w.classList.toggle("hidden", !!consentFor(S.tPid, el.value)); }
@@ -3614,7 +3724,7 @@
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () { /* ignore */ });
     loadDraft();
     render();
-    DB.ready = true; leadsPull();
+    DB.ready = true; syncNow().then(leadsPull);
   }).catch(function (er) {
     $("#app").innerHTML = '<div class="card" style="margin:20px">Speicher nicht verfügbar: ' + esc(er && er.message) + '. Bitte nicht im privaten Modus öffnen.</div>';
   });
