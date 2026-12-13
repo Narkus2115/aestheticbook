@@ -444,7 +444,8 @@
     }).join("") + '</div>';
   }
   function kioskView() {
-    return '<div class="kiosk kioskHome"><div class="khero">' +
+    var seen = S._kSeen; S._kSeen = true;   // Einblenden nur beim ersten Anzeigen, nicht bei jedem Sprachwechsel
+    return '<div class="kiosk kioskHome' + (seen ? " seen" : "") + '"><div class="kdeep" aria-hidden="true"><span class="orb o1"><i></i></span><span class="orb o2"><i></i></span><span class="orb o3"><i></i></span><span class="orb o4"><i></i></span><span class="orb o5"><i></i></span><span class="orb o6"><i></i></span></div><div class="khero">' +
       '<img class="klogo" src="logo.png" alt="' + esc(C.practice.name) + '">' +
       '<h1>' + esc(T("welcomeShort")) + '</h1>' +
       '<p class="klead">' + esc(T("welcomeLead")) + '</p>' +
@@ -3326,6 +3327,11 @@
     if (S.mode === "patient") draftSoon();
   });
 
+  // Startbildschirm: die Tropfen im Hintergrund folgen dem Zeiger leicht, nahe stärker als ferne (Tiefe)
+  document.addEventListener("pointermove", function (e) {
+    var k = $(".kdeep"); if (!k) return;
+    k.style.setProperty("--px", ((e.clientX / window.innerWidth) * 2 - 1).toFixed(3)); k.style.setProperty("--py", ((e.clientY / window.innerHeight) * 2 - 1).toFixed(3));
+  }, { passive: true });
   document.addEventListener("keydown", function (e) { if (S._pinKey && $(".pinBody")) S._pinKey(e); }, true);
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") { if (S.lbEl) closeLightbox(); else if (S.fullEl) closeCmpFull(); } });
 
